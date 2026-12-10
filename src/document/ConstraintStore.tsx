@@ -8,7 +8,7 @@ import { Env } from "./DocumentManager";
 import { IHolonomicWaypointStore } from "./HolonomicWaypointStore";
 import { findUUIDIndex, getByWaypointID } from "./path/utils";
 import { angleModulus } from "../util/MathUtil";
-import { aimAt } from "../util/PointAt";
+import { Aim, aimAt } from "../util/PointAt";
 
 // Matches HEADING_TOLERANCE in src-core/src/generation/heading.rs
 const HEADING_TOLERANCE = 1e-5;
@@ -121,6 +121,36 @@ export const ConstraintStore = types
     },
 
     /**
+     * Finds how each waypoint in range has to aim if this is a Point At
+     * constraint that has an effect.
+     */
+    aims(
+      points: IHolonomicWaypointStore[]
+    ): { point: IHolonomicWaypointStore; index: number; aim: Aim }[] {
+      if (!self.enabled || self.data.type !== "PointAt") {
+        return [];
+      }
+      const { data } = self as IConstraintStoreKeyed<"PointAt">;
+      const from = this.getStartWaypointIndex(points);
+      const to = this.getEndWaypointIndex(points);
+      if (
+        from === undefined ||
+        to === undefined ||
+        (from !== to && getEnv<Env>(self).driveType() === "Differential")
+      ) {
+        return [];
+      }
+      return points
+        .map((point, index) => ({ point, index, aim: aimAt(point, data) }))
+        .slice(Math.min(from, to), Math.max(from, to) + 1);
+    },
+
+    /** Finds the Pose waypoints that a Point At constraint needs to turn. */
+    misaimedWaypoints(points: IHolonomicWaypointStore[]) {
+      return this.aims(points).filter(({ aim }) => aim.conflict === "misaimed");
+    },
+
+    /**
      * Explains which waypoints can't satisfy this if it's a Point At
      * constraint. Matches the checks in src-core/src/generation/heading.rs.
      */
@@ -141,11 +171,8 @@ export const ConstraintStore = types
       }
       const degrees = (radians: number) =>
         `${((radians * 180) / Math.PI).toFixed(1)}°`;
-      return points.flatMap((point, i) => {
-        if (i < Math.min(from, to) || i > Math.max(from, to)) {
-          return [];
-        }
-        const { conflict, error } = aimAt(point, data);
+      return this.aims(points).flatMap(({ index: i, aim }) => {
+        const { conflict, error } = aim;
         if (conflict === "onTarget") {
           return [`Waypoint ${i + 1} is on top of the target`];
         }

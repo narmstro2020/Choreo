@@ -1,7 +1,9 @@
+import { Button, Tooltip } from "@mui/material";
 import { observer } from "mobx-react";
 import { Component } from "react";
 import { isExpr } from "../../document/schema/DocumentTypes";
 import { IConstraintStore } from "../../document/ConstraintStore";
+import { doc } from "../../document/DocumentManager";
 import { IHolonomicWaypointStore } from "../../document/HolonomicWaypointStore";
 import BooleanInput from "../input/BooleanInput";
 import ExpressionInput from "../input/ExpressionInput";
@@ -19,6 +21,20 @@ type State = object;
 
 class ConstraintsConfigPanel extends Component<Props, State> {
   state = {};
+
+  aimWaypoints() {
+    const { constraint, points } = this.props;
+    doc.history.startGroup(() => {
+      try {
+        for (const { point, aim } of constraint.misaimedWaypoints(points)) {
+          point.heading.set(aim.heading);
+        }
+      } finally {
+        doc.history.stopGroup();
+      }
+    });
+  }
+
   render() {
     const constraint = this.props.constraint;
     const definition = constraint.data.def;
@@ -125,6 +141,21 @@ class ConstraintsConfigPanel extends Component<Props, State> {
             {issue}
           </span>
         ))}
+        {constraint.misaimedWaypoints(points).length > 0 && (
+          <Tooltip
+            disableInteractive
+            title="Change the headings of the Pose waypoints outside of the tolerance to aim exactly at the target"
+          >
+            <Button
+              size="small"
+              variant="outlined"
+              sx={{ marginTop: "8px" }}
+              onClick={() => this.aimWaypoints()}
+            >
+              Aim waypoints at target
+            </Button>
+          </Tooltip>
+        )}
       </div>
     );
   }

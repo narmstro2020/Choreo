@@ -14,11 +14,15 @@ import {
 
 // Variable names can't have spaces, so these can't be mistaken for one
 const CUSTOM = "custom position";
-const SAVE = "save as region";
+const SAVE = "save as variable";
 
 /** Chooses a pose or region variable to set a constraint's position. */
 function ReferencePicker({ constraint }: { constraint: IConstraintStore }) {
-  const [newName, setNewName] = useState<string | undefined>(undefined);
+  // The type of variable being named, if one is being saved
+  const [saving, setSaving] = useState<"pose" | "region" | undefined>(
+    undefined
+  );
+  const [newName, setNewName] = useState("");
   const { data } = constraint;
   const reference = referenceTo(data);
   if (reference === undefined) {
@@ -31,7 +35,7 @@ function ReferencePicker({ constraint }: { constraint: IConstraintStore }) {
       : doc.variables.sortedPoses.map(([, { name }]) => name);
   const regions = doc.variables.sortedRegions.map(([, { name }]) => name);
   // Only rectangles have everything a region needs
-  const canSave = "w" in reference.region;
+  const saveType = "w" in reference.region ? "region" : "pose";
   const selected = referencedVariable(data);
   const isKnown =
     selected !== undefined && [...poses, ...regions].includes(selected);
@@ -45,27 +49,35 @@ function ReferencePicker({ constraint }: { constraint: IConstraintStore }) {
       }
     });
 
-  if (newName !== undefined) {
+  if (saving !== undefined) {
     const issue = isNameIssueError(doc.variables.validateName(newName, ""));
     const save = () => {
       if (issue !== undefined) return;
       const { x, y, w, h } = data as unknown as IExprRegion;
       inOneUndo(() => {
-        doc.variables.addRegion(newName, {
-          x: x.serialize,
-          y: y.serialize,
-          w: w.serialize,
-          h: h.serialize
-        });
-        setReference(data, newName, "region");
+        if (saving === "region") {
+          doc.variables.addRegion(newName, {
+            x: x.serialize,
+            y: y.serialize,
+            w: w.serialize,
+            h: h.serialize
+          });
+        } else {
+          doc.variables.addPose(newName, {
+            x: x.serialize,
+            y: y.serialize,
+            heading: { exp: "0 deg", val: 0 }
+          });
+        }
+        setReference(data, newName, saving);
       });
-      setNewName(undefined);
+      setSaving(undefined);
     };
     return (
       <TextField
         autoFocus
         size="small"
-        label="New region name"
+        label={`New ${saving} name`}
         autoComplete="off"
         sx={{ marginBlock: "8px" }}
         value={newName}
@@ -76,10 +88,10 @@ function ReferencePicker({ constraint }: { constraint: IConstraintStore }) {
             : "Press Enter to save"
         }
         onChange={(e) => setNewName(e.target.value)}
-        onBlur={() => setNewName(undefined)}
+        onBlur={() => setSaving(undefined)}
         onKeyDown={(e) => {
           if (e.key === "Enter") save();
-          if (e.key === "Escape") setNewName(undefined);
+          if (e.key === "Escape") setSaving(undefined);
         }}
       ></TextField>
     );
@@ -96,6 +108,7 @@ function ReferencePicker({ constraint }: { constraint: IConstraintStore }) {
         const name = e.target.value;
         if (name === SAVE) {
           setNewName("");
+          setSaving(saveType);
         } else if (name === CUSTOM) {
           inOneUndo(() => clearReference(data));
         } else {
@@ -117,10 +130,8 @@ function ReferencePicker({ constraint }: { constraint: IConstraintStore }) {
           {name}
         </MenuItem>
       ))}
-      {canSave && !isKnown && <Divider />}
-      {canSave && !isKnown && (
-        <MenuItem value={SAVE}>Save as new region…</MenuItem>
-      )}
+      {!isKnown && <Divider />}
+      {!isKnown && <MenuItem value={SAVE}>Save as new {saveType}…</MenuItem>}
     </TextField>
   );
 }

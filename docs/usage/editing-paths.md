@@ -100,7 +100,7 @@ The following 6 constraints all have draggable shapes on the field tied to their
     * When added, a target shape appears at (0,0) and can be moved to the desired facing point. You can also choose a pose or region variable as the target. See [Regions](#regions) below.
     * **Aim** sets which side of the robot faces the target, counterclockwise from the front. 0 deg is the front, 90 deg is the left side, and 180 deg is the back.
     * Lines on the field show where each waypoint in the scope has to aim. Dashed outlines show the robot's heading at Translation waypoints.
-    * Pose waypoints in the scope must already aim at the target within the tolerance. Otherwise, generation will fail with a warning.
+    * Pose waypoints in the scope must already aim at the target within the tolerance. Otherwise, generation will fail with a warning. Click "Aim waypoints at target" below the warning to turn those waypoints to face the target. If you move the target or a waypoint later, click it again.
     * On differential drives, this only works on a single waypoint. It's ignored over a range.
 6. **Keep In Circle** (Both): Keeps all corners of the bumpers inside the circle.
     * Be mindful of small regions or waypoints close to the edge of the region, as they can easily cause constraint conflicts.
@@ -159,6 +159,8 @@ These constraints have a menu to choose a variable:
 * **Point At** aims at the center of a region, or at a pose.
 * **Keep In Circle** and **Keep Out Circle** are centered on a region, or on a pose.
 * **Keep In Rectangle** and **Keep Out Rectangle** use a region's edges.
+
+For Point At and the circles, "Save as new pose…" in the same menu saves the current position as a pose variable with a heading of 0 deg.
 
 While a variable sets a constraint's position, the constraint can't be dragged on the field. Move the variable instead, or choose "Custom position" to separate them.
 
