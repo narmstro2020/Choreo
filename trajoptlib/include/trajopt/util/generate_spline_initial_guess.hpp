@@ -169,7 +169,14 @@ inline Solution generate_spline_initial_guess(
       initial_guess.x.push_back(pt.first.x());
       initial_guess.y.push_back(pt.first.y());
       if constexpr (std::same_as<Solution, DifferentialSolution>) {
-        initial_guess.heading.push_back(pt.first.rotation().radians());
+        double heading = pt.first.rotation().radians();
+        if (!initial_guess.heading.empty()) {
+          // Keep the heading continuous. The solver would turn a jump between
+          // -π and π into a full rotation.
+          const double last_heading = initial_guess.heading.back();
+          heading = last_heading + angle_modulus(heading - last_heading);
+        }
+        initial_guess.heading.push_back(heading);
       } else {
         initial_guess.thetacos.push_back(pt.first.rotation().cos());
         initial_guess.thetasin.push_back(pt.first.rotation().sin());

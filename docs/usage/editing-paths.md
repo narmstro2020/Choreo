@@ -140,6 +140,14 @@ All constraints will have a scope slider at the top. Use this to change the scop
 
 Below the scope slider are various inputs specific to each constraint. Read the tooltips by hovering over the title of each input to learn more.
 
+## Rotating In Place
+
+To rotate without driving, place two Pose waypoints at the same X and Y with different headings. This works on both swerve and differential drives, and the robot turns whichever way is shorter.
+
+* To control the speed, add a Max Angular Velocity constraint from the first waypoint to the second.
+* If the rotation is in the middle of a path, add a Stop Point to both waypoints.
+* Both waypoints need to be Pose waypoints with different headings. Otherwise the robot could finish the rotation before it arrives, and generation can fail.
+
 ## Regions
 
 A region is a named rectangle on the field that constraints and expressions can refer to. Moving or resizing a region updates everything that uses it, in every path.

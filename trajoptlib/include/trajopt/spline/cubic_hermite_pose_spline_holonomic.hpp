@@ -6,6 +6,8 @@
 #include <optional>
 #include <utility>
 
+#include <Eigen/Core>
+
 #include "trajopt/geometry/pose2.hpp"
 #include "trajopt/geometry/rotation2.hpp"
 #include "trajopt/geometry/translation2.hpp"
@@ -77,7 +79,18 @@ class TRAJOPT_DLLEXPORT CubicHermitePoseSplineHolonomic : CubicHermiteSpline {
   std::optional<PoseWithCurvature> get_point(double t,
                                              bool is_differential) const {
     if (is_differential) {
-      return CubicHermiteSpline::get_point(t);
+      if (const auto spline_point = CubicHermiteSpline::get_point(t)) {
+        return spline_point;
+      }
+
+      // The spline has no direction here, such as when it starts and ends at
+      // the same translation, so the robot turns in place instead
+      const Eigen::Vector4d bases{t * t * t, t * t, t, 1.0};
+      const Eigen::Vector2d translation =
+          coefficients().template topRows<2>() * bases;
+      return PoseWithCurvature{
+          {Translation2d{translation.x(), translation.y()}, get_heading(t)},
+          0.0};
     } else {
       const auto spline_point = CubicHermiteSpline::get_point(t).value();
       return PoseWithCurvature{
