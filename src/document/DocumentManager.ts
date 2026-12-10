@@ -61,6 +61,7 @@ import {
   RobotConfigStore
 } from "./RobotConfigStore";
 import { ViewLayerDefaults } from "./UIData";
+import { PathSequence } from "./PathSequence";
 import { SavingState, UIStateStore } from "./UIStateStore";
 import { findUUIDIndex } from "./path/utils";
 import { ChoreoError, Commands } from "./tauriCommands";
@@ -268,6 +269,7 @@ export const doc = DocumentStore.create(
   env
 );
 doc.pathlist.addDefaultPath();
+export const pathSequence = new PathSequence(doc, uiState);
 function withoutUndo(callback: any) {
   doc.history.withoutUndo(callback);
 }
@@ -478,6 +480,7 @@ export async function setupEventListeners() {
   });
   hotkeys.unbind();
   hotkeys("escape", () => {
+    pathSequence.close();
     doc.setSelectedSidebarItem(undefined);
     uiState.setSelectedNavbarItem(-1);
   });
@@ -508,7 +511,9 @@ export async function setupEventListeners() {
     doc.zoomOut();
   });
   hotkeys("command+0,ctrl+0", () => {
-    if (doc.pathlist.activePath.params.waypoints.length == 0) {
+    if (pathSequence.isOpen) {
+      zoomToFitSequence();
+    } else if (doc.pathlist.activePath.params.waypoints.length == 0) {
       toast.error("No waypoints to zoom to");
     } else {
       doc.zoomToFitWaypoints();
@@ -698,6 +703,7 @@ export async function openProject(projectPath: OpenFilePayload) {
     startPathNamesReaction();
     uiState.setSaveFileDir(dir);
     uiState.setProjectName(name);
+    pathSequence.load();
     localStorage.setItem(
       LocalStorageKeys.LAST_OPENED_FILE_LOCATION,
       JSON.stringify({ dir, name })
@@ -766,6 +772,7 @@ export async function newProject(promptForCodegen: boolean = true) {
   uiState.loadPathGradientFromLocalStorage();
   doc.pathlist.deleteAll();
   doc.pathlist.addPath("NewPath");
+  pathSequence.clear();
   uiState.setProjectSavingState(SavingState.NO_LOCATION);
   uiState.setProjectSavingTime(new Date());
   doc.history.clear();
@@ -786,6 +793,12 @@ export async function newProject(promptForCodegen: boolean = true) {
     await codeGenDialog();
   }
 }
+export function zoomToFitSequence() {
+  doc.zoomToFitPoints(
+    pathSequence.segments.flatMap(({ path }) => [...path.trajectory.samples])
+  );
+}
+
 export function select(item: SelectableItemTypes) {
   doc.setSelectedSidebarItem(item);
 }

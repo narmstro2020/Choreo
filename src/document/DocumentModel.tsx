@@ -307,8 +307,15 @@ export const DocumentStore = types
         });
       },
       zoomToFitWaypoints() {
-        const waypoints = self.pathlist.activePath.params.waypoints;
-        if (waypoints.length <= 0) {
+        this.zoomToFitPoints(
+          self.pathlist.activePath.params.waypoints.map(({ x, y }) => ({
+            x: x.value,
+            y: y.value
+          }))
+        );
+      },
+      zoomToFitPoints(points: { x: number; y: number }[]) {
+        if (points.length <= 0) {
           return;
         }
 
@@ -317,11 +324,11 @@ export const DocumentStore = types
         let yMin = Infinity;
         let yMax = -Infinity;
 
-        for (const waypoint of waypoints) {
-          xMin = Math.min(xMin, waypoint.x.value);
-          xMax = Math.max(xMax, waypoint.x.value);
-          yMin = Math.min(yMin, waypoint.y.value);
-          yMax = Math.max(yMax, waypoint.y.value);
+        for (const point of points) {
+          xMin = Math.min(xMin, point.x);
+          xMax = Math.max(xMax, point.x);
+          yMin = Math.min(yMin, point.y);
+          yMax = Math.max(yMax, point.y);
         }
 
         const x = (xMin + xMax) / 2;

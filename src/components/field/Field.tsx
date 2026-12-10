@@ -2,7 +2,8 @@ import { observer } from "mobx-react";
 import { Component } from "react";
 import {
   doc,
-  generateWithToastsAndExport
+  generateWithToastsAndExport,
+  pathSequence
 } from "../../document/DocumentManager";
 import WaypointPanel from "../config/WaypointConfigPanel";
 
@@ -14,6 +15,7 @@ import { IEventMarkerStore } from "../../document/EventMarkerStore";
 import { IHolonomicWaypointStore } from "../../document/HolonomicWaypointStore";
 import { Commands } from "../../document/tauriCommands";
 import ConstraintsConfigPanel from "../config/ConstraintsConfigPanel";
+import PathSequencePanel from "../config/PathSequencePanel";
 import ViewOptionsPanel from "../config/ViewOptionsPanel";
 import WaypointVisibilityPanel from "../config/WaypointVisibilityPanel";
 import EventMarkerConfigPanel from "../config/eventmarker/EventMarkerConfigPanel";
@@ -34,6 +36,15 @@ export class Field extends Component<Props, State> {
       activePath === undefined
     ) {
       return <></>;
+    }
+    if (pathSequence.isOpen) {
+      return (
+        <div className={styles.Container}>
+          <FieldOverlayRoot></FieldOverlayRoot>
+          <PathSequencePanel />
+          <ViewOptionsPanel />
+        </div>
+      );
     }
     let indexIfWaypoint = -1;
     if (selectedSidebar !== undefined && "heading" in selectedSidebar) {

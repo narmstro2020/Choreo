@@ -11,7 +11,7 @@ import React, { Component } from "react";
 import { Expr, Waypoint } from "../../../document/schema/DocumentTypes";
 import { ConstraintKey } from "../../../document/ConstraintDefinitions";
 import { IConstraintStoreKeyed } from "../../../document/ConstraintStore";
-import { doc, uiState } from "../../../document/DocumentManager";
+import { doc, pathSequence, uiState } from "../../../document/DocumentManager";
 import {
   NavbarItemData,
   NavbarItemSectionEnds,
@@ -26,6 +26,7 @@ import FieldGeneratedWaypoints from "./FieldGeneratedWaypoints";
 import FieldGrid from "./FieldGrid";
 import { DOMMatrixIdentity, FieldMatrixContext } from "./FieldMatrixContext";
 import FieldPathLines from "./FieldPathLines";
+import FieldPathSequence from "./FieldPathSequence";
 import FieldSamples from "./FieldSamples";
 import InterpolatedRobot from "./InterpolatedRobot";
 import OverlayWaypoint from "./OverlayWaypoint";
@@ -115,7 +116,9 @@ class FieldOverlayRoot extends Component<Props, State> {
     this.fieldSelection().call(this.zoomBehavior).on("dblclick.zoom", null);
 
     this.fieldSelection().on("contextmenu", (e) => {
-      uiState.setContextMenuMouseSelection(e);
+      if (!pathSequence.isOpen) {
+        uiState.setContextMenuMouseSelection(e);
+      }
     });
   }
 
@@ -208,6 +211,9 @@ class FieldOverlayRoot extends Component<Props, State> {
     this.canvasHeightMeters = FieldDimensions.FIELD_WIDTH + 1;
     this.canvasWidthMeters = FieldDimensions.FIELD_LENGTH + 1;
     const layers = uiState.layers;
+    const sequenceOpen = pathSequence.isOpen;
+    const showWaypoints = layers[ViewLayers.Waypoints] && !sequenceOpen;
+    const showTrajectory = layers[ViewLayers.Trajectory] && !sequenceOpen;
     const constraintSelected = uiState.isConstraintSelected();
     const eventMarkerSelected = uiState.isEventMarkerSelected();
 
@@ -311,29 +317,27 @@ class FieldOverlayRoot extends Component<Props, State> {
               </Popover>
             )}
 
-            {layers[ViewLayers.Waypoints] &&
-              uiState.isNavbarWaypointSelected() && (
-                <circle
-                  cx={0}
-                  cy={0}
-                  r={10000}
-                  style={{ fill: "transparent" }}
-                  onClick={(e) => this.createWaypointOnClick(e)}
-                ></circle>
-              )}
+            {showWaypoints && uiState.isNavbarWaypointSelected() && (
+              <circle
+                cx={0}
+                cy={0}
+                r={10000}
+                style={{ fill: "transparent" }}
+                onClick={(e) => this.createWaypointOnClick(e)}
+              ></circle>
+            )}
             {/* Line paths */}
-            {layers[ViewLayers.Waypoints] && <FieldPathLines></FieldPathLines>}
+            {showWaypoints && <FieldPathLines></FieldPathLines>}
             <g id="toFlipPath">
-              {layers[ViewLayers.Trajectory] && (
-                <FieldGeneratedLines></FieldGeneratedLines>
-              )}
-              {layers[ViewLayers.Samples] && layers[ViewLayers.Trajectory] && (
+              {sequenceOpen && <FieldPathSequence></FieldPathSequence>}
+              {showTrajectory && <FieldGeneratedLines></FieldGeneratedLines>}
+              {layers[ViewLayers.Samples] && showTrajectory && (
                 <FieldSamples></FieldSamples>
               )}
-              {layers[ViewLayers.Samples] && layers[ViewLayers.Trajectory] && (
+              {layers[ViewLayers.Samples] && showTrajectory && (
                 <FieldGeneratedWaypoints></FieldGeneratedWaypoints>
               )}
-              <FieldEventMarkers></FieldEventMarkers>
+              {!sequenceOpen && <FieldEventMarkers></FieldEventMarkers>}
             </g>
             {layers[ViewLayers.FlippedPath] && (
               <g
@@ -349,7 +353,7 @@ class FieldOverlayRoot extends Component<Props, State> {
                 ></use>
               </g>
             )}
-            {layers[ViewLayers.Waypoints] &&
+            {showWaypoints &&
               doc.pathlist.activePath.params.waypoints
                 .map((point, index) => {
                   const activePath = doc.pathlist.activePath;
@@ -396,7 +400,8 @@ class FieldOverlayRoot extends Component<Props, State> {
               ></FieldConstraintDisplayLayer>
             )}
 
-            {!doc.isSidebarConstraintSelected &&
+            {!sequenceOpen &&
+              !doc.isSidebarConstraintSelected &&
               doc.isSidebarConstraintHovered && (
                 <FieldConstraintDisplayLayer
                   points={doc.pathlist.activePath.params.waypoints}
@@ -407,7 +412,7 @@ class FieldOverlayRoot extends Component<Props, State> {
                 ></FieldConstraintDisplayLayer>
               )}
             <g id="toFlipRobot">
-              {layers[ViewLayers.Trajectory] && (
+              {(sequenceOpen || showTrajectory) && (
                 <InterpolatedRobot
                   timestamp={uiState.pathAnimationTimestamp}
                 ></InterpolatedRobot>

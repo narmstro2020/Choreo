@@ -179,6 +179,14 @@ Changes to the targeted waypoint will not reflect until trajectory regeneration.
 ### PathPlanner Interop
 The options for binding commands to markers mirror PathPlanner's functionality. Named commands use the same registry of names that PathPlanner markers use. However, there is currently no autofill menu with the existing command names. Changes to the command reflect immediately in the .traj.
 
+## Path Sequences
+
+The Path Sequence button in the top right of the field previews several paths played one after another, such as the paths of an auto routine. Add paths in order, and optionally set how long the robot stops between them. Press play at the bottom of the window to watch the whole sequence.
+
+The panel shows a warning if a path hasn't been generated since it changed, if it doesn't start where the previous one ends, or if the robot's velocity doesn't match between them.
+
+This is only a preview. It doesn't change the paths or the robot code, so your code still has to follow the paths and wait between them. The sequence is remembered for each project on your computer, but isn't saved in the project file. Select a path or an editing tool to go back to editing.
+
 ## Generating
 
 You can create paths by chaining waypoints together. Check out [Controls & Shortcuts](./controls-shortcuts.md) for advanced controls. Once you have at least two waypoints, then you can generate a path.

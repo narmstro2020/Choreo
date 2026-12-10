@@ -1,4 +1,10 @@
-import { AspectRatio, Close, Gradient, Visibility } from "@mui/icons-material";
+import {
+  AspectRatio,
+  Close,
+  Gradient,
+  Timeline,
+  Visibility
+} from "@mui/icons-material";
 import {
   IconButton,
   Menu,
@@ -9,7 +15,12 @@ import {
 } from "@mui/material";
 import { observer } from "mobx-react";
 import React, { Component } from "react";
-import { doc, uiState } from "../../document/DocumentManager";
+import {
+  doc,
+  pathSequence,
+  uiState,
+  zoomToFitSequence
+} from "../../document/DocumentManager";
 import { ViewItemData } from "../../document/UIData";
 import styles from "./WaypointConfigPanel.module.css";
 import { PathGradients } from "./robotconfig/PathGradient";
@@ -61,8 +72,16 @@ class ViewOptionsPanel extends Component<Props, State> {
           <span>
             {/* If there's no waypoints, then don't allow user to zoom to fit Waypoints */}
             <IconButton
-              disabled={doc.pathlist.activePath.params.waypoints.length == 0}
-              onClick={() => doc.zoomToFitWaypoints()}
+              disabled={
+                pathSequence.isOpen
+                  ? pathSequence.totalTime === 0
+                  : doc.pathlist.activePath.params.waypoints.length == 0
+              }
+              onClick={() =>
+                pathSequence.isOpen
+                  ? zoomToFitSequence()
+                  : doc.zoomToFitWaypoints()
+              }
             >
               <AspectRatio></AspectRatio>
             </IconButton>
@@ -111,6 +130,16 @@ class ViewOptionsPanel extends Component<Props, State> {
             </IconButton>
           </Tooltip>
         </div>
+        <Tooltip disableInteractive title="Path Sequence">
+          <IconButton
+            aria-label="Path Sequence"
+            onClick={() =>
+              pathSequence.isOpen ? pathSequence.close() : pathSequence.open()
+            }
+          >
+            {pathSequence.isOpen ? <Close /> : <Timeline />}
+          </IconButton>
+        </Tooltip>
         <div>
           <Tooltip disableInteractive title={"Variables"}>
             <IconButton

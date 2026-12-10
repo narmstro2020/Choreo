@@ -11,7 +11,12 @@ import { confirm } from "@tauri-apps/plugin-dialog";
 import { observer } from "mobx-react";
 import React, { Component } from "react";
 import { toast } from "react-toastify";
-import { deletePath, doc, renamePath } from "../../document/DocumentManager";
+import {
+  deletePath,
+  doc,
+  pathSequence,
+  renamePath
+} from "../../document/DocumentManager";
 import styles from "./Sidebar.module.css";
 import ExpressionInput from "../input/ExpressionInput";
 import ExpressionInputList from "../input/ExpressionInputList";
@@ -184,6 +189,7 @@ class PathSelectorOption extends Component<OptionProps, OptionState> {
         onClick={() => {
           toast.dismiss(); // remove toasts that showed from last path, which is irrelevant for the new path
 
+          pathSequence.close();
           doc.pathlist.setActivePathUUID(this.props.uuid);
         }}
       >

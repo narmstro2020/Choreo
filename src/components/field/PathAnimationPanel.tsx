@@ -1,6 +1,6 @@
 import { observer } from "mobx-react";
 import { Component } from "react";
-import { doc, uiState } from "../../document/DocumentManager";
+import { doc, pathSequence, uiState } from "../../document/DocumentManager";
 import PathAnimationSlider from "./PathAnimationSlider";
 import IconButton from "@mui/material/IconButton";
 import PlayIcon from "@mui/icons-material/PlayArrow";
@@ -67,13 +67,18 @@ class PathAnimationPanel extends Component<Props, State> {
       }
     });
     autorun(() => {
-      const _ = doc.pathlist.activePathUUID;
+      const _ = [doc.pathlist.activePathUUID, pathSequence.isOpen];
       this.onStop();
     });
   }
   render() {
     const activePath = doc.pathlist.activePath;
-    this.totalTime = doc.pathlist.activePath.trajectory.getTotalTimeSeconds();
+    this.totalTime = pathSequence.isOpen
+      ? pathSequence.totalTime
+      : activePath.trajectory.getTotalTimeSeconds();
+    const canPlay = pathSequence.isOpen
+      ? pathSequence.totalTime > 0
+      : activePath.trajectory.fullTrajectory.length >= 2;
     return (
       <div
         style={{
@@ -91,10 +96,7 @@ class PathAnimationPanel extends Component<Props, State> {
       >
         <span
           style={{
-            display:
-              activePath.trajectory.fullTrajectory.length >= 2
-                ? "flex"
-                : "none",
+            display: canPlay ? "flex" : "none",
             flexDirection: "row",
             width: "100%",
             height: "100%",

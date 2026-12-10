@@ -1,6 +1,6 @@
 import { observer } from "mobx-react";
 import { Component } from "react";
-import { doc, uiState } from "../../../document/DocumentManager";
+import { doc, pathSequence, uiState } from "../../../document/DocumentManager";
 import { sample } from "../../../util/MathUtil";
 
 type Props = {
@@ -33,10 +33,12 @@ class InterpolatedRobot extends Component<Props, State> {
 
   render() {
     const trajectory = doc.pathlist.activePath.trajectory.fullTrajectory;
-    if (trajectory.length < 2) {
+    if (!pathSequence.isOpen && trajectory.length < 2) {
       return <></>;
     }
-    const pose1 = sample(this.props.timestamp, trajectory);
+    const pose1 = pathSequence.isOpen
+      ? pathSequence.poseAt(this.props.timestamp)
+      : sample(this.props.timestamp, trajectory);
     if (pose1 === undefined) return <></>;
     const headingPointSideLength =
       targetSideLength *

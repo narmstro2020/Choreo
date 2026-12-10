@@ -1,11 +1,56 @@
 import { observer } from "mobx-react";
 import React, { Component } from "react";
-import { doc, uiState } from "../../document/DocumentManager";
+import { doc, pathSequence, uiState } from "../../document/DocumentManager";
 import Slider from "@mui/material/Slider";
 import { Tooltip } from "@mui/material";
 import { NavbarItemData } from "../../document/UIData";
-import { Room } from "@mui/icons-material";
+import { Pause, Room } from "@mui/icons-material";
 import { IEventMarkerStore } from "../../document/EventMarkerStore";
+
+/** Marks where each path in the sequence starts, and where its stops are. */
+function sequenceMarks() {
+  return pathSequence.segments.flatMap(
+    ({ path, color, start, duration, stop }, i) => [
+      {
+        value: start,
+        label: (
+          <Tooltip disableInteractive title={path.name}>
+            <span
+              style={{
+                display: "block",
+                width: 20,
+                height: 20,
+                borderRadius: "50%",
+                backgroundColor: color,
+                color: "black",
+                fontSize: 12,
+                fontWeight: "bold",
+                lineHeight: "20px",
+                textAlign: "center"
+              }}
+            >
+              {i + 1}
+            </span>
+          </Tooltip>
+        )
+      },
+      ...(stop > 0
+        ? [
+            {
+              value: start + duration,
+              label: (
+                <Tooltip disableInteractive title={`Stop for ${stop} s`}>
+                  <span>
+                    <Pause htmlColor="white"></Pause>
+                  </span>
+                </Tooltip>
+              )
+            }
+          ]
+        : [])
+    ]
+  );
+}
 
 type Props = object;
 
@@ -15,7 +60,9 @@ class PathAnimationSlider extends Component<Props, State> {
   totalTime = 0;
   render() {
     const activePath = doc.pathlist.activePath;
-    this.totalTime = activePath.trajectory.getTotalTimeSeconds();
+    this.totalTime = pathSequence.isOpen
+      ? pathSequence.totalTime
+      : activePath.trajectory.getTotalTimeSeconds();
     return (
       <>
         <Slider
@@ -24,77 +71,81 @@ class PathAnimationSlider extends Component<Props, State> {
           min={0}
           max={this.totalTime}
           marks={
-            activePath.trajectory.fullTrajectory.length > 0
-              ? activePath.snapshot.waypoints
-                  .flatMap((point, idx) => {
-                    let type = 0;
+            pathSequence.isOpen
+              ? sequenceMarks()
+              : activePath.trajectory.fullTrajectory.length > 0
+                ? activePath.snapshot.waypoints
+                    .flatMap((point, idx) => {
+                      let type = 0;
 
-                    if (point.fixHeading) {
-                      type = 0; // Full
-                    } else if (point.fixTranslation) {
-                      type = 1; // Translation
-                    } else {
-                      type = 2; // Empty
-                    }
-                    if (type == 3 || type == 2) {
-                      return [];
-                    }
-                    let color = "white";
-                    if (idx === 0) {
-                      color = "green";
-                    } else if (
-                      idx ===
-                      activePath.snapshot.waypoints.length - 1
-                    ) {
-                      color = "red";
-                    }
-                    return [
-                      {
-                        value: activePath.trajectory.waypoints[idx],
-                        label: (
-                          <Tooltip
-                            disableInteractive
-                            title={idx + 1}
-                            key={idx + 1}
-                          >
-                            <span>
-                              {React.cloneElement(NavbarItemData[type].icon, {
-                                htmlColor: color
-                              })}
-                            </span>
-                          </Tooltip>
-                        )
+                      if (point.fixHeading) {
+                        type = 0; // Full
+                      } else if (point.fixTranslation) {
+                        type = 1; // Translation
+                      } else {
+                        type = 2; // Empty
                       }
-                    ];
-                  })
-                  .concat(
-                    activePath.markers.flatMap((marker: IEventMarkerStore) => {
-                      if (marker.from.timestamp === undefined) {
+                      if (type == 3 || type == 2) {
                         return [];
                       }
-                      return {
-                        value: marker.from.timestamp,
-                        label: (
-                          <span>
-                            <Room
-                              htmlColor={
-                                marker.selected
-                                  ? "var(--select-yellow)"
-                                  : "white"
-                              }
-                              stroke="black"
-                              strokeWidth="0.5"
-                              fontSize="large"
-                              style={{
-                                transform: "translateY(calc(-3px - 50%))"
-                              }}
-                            ></Room>
-                          </span>
-                        )
-                      };
+                      let color = "white";
+                      if (idx === 0) {
+                        color = "green";
+                      } else if (
+                        idx ===
+                        activePath.snapshot.waypoints.length - 1
+                      ) {
+                        color = "red";
+                      }
+                      return [
+                        {
+                          value: activePath.trajectory.waypoints[idx],
+                          label: (
+                            <Tooltip
+                              disableInteractive
+                              title={idx + 1}
+                              key={idx + 1}
+                            >
+                              <span>
+                                {React.cloneElement(NavbarItemData[type].icon, {
+                                  htmlColor: color
+                                })}
+                              </span>
+                            </Tooltip>
+                          )
+                        }
+                      ];
                     })
-                  )
-              : false
+                    .concat(
+                      activePath.markers.flatMap(
+                        (marker: IEventMarkerStore) => {
+                          if (marker.from.timestamp === undefined) {
+                            return [];
+                          }
+                          return {
+                            value: marker.from.timestamp,
+                            label: (
+                              <span>
+                                <Room
+                                  htmlColor={
+                                    marker.selected
+                                      ? "var(--select-yellow)"
+                                      : "white"
+                                  }
+                                  stroke="black"
+                                  strokeWidth="0.5"
+                                  fontSize="large"
+                                  style={{
+                                    transform: "translateY(calc(-3px - 50%))"
+                                  }}
+                                ></Room>
+                              </span>
+                            )
+                          };
+                        }
+                      )
+                    )
+                : false
           }
           aria-label="Default"
           valueLabelDisplay="auto"
