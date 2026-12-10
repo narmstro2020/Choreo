@@ -4,10 +4,12 @@
 
 #include <stdint.h>
 
+#include <cstddef>
 #include <functional>
 #include <vector>
 
 #include "trajopt/constraint/constraint.hpp"
+#include "trajopt/constraint/keep_out_polygon_constraint.hpp"
 #include "trajopt/util/symbol_exports.hpp"
 
 namespace trajopt {
@@ -21,6 +23,18 @@ struct TRAJOPT_DLLEXPORT Waypoint {
   std::vector<Constraint> segment_constraints;
 };
 
+/// A polygon the robot must stay out of over a range of waypoints.
+struct TRAJOPT_DLLEXPORT KeepOutPolygon {
+  /// Index of the first waypoint in the range.
+  size_t from_index;
+
+  /// Index of the last waypoint in the range.
+  size_t to_index;
+
+  /// The constraint to apply to the range.
+  KeepOutPolygonConstraint constraint;
+};
+
 /// A path.
 ///
 /// @tparam Drivetrain The drivetrain type (e.g., swerve, differential).
@@ -29,6 +43,9 @@ template <typename Drivetrain, typename Solution>
 struct TRAJOPT_DLLEXPORT Path {
   /// Waypoints along the path.
   std::vector<Waypoint> waypoints;
+
+  /// Polygons the robot must stay out of.
+  std::vector<KeepOutPolygon> keep_out_polygons;
 
   /// Drivetrain of the robot.
   Drivetrain drivetrain;

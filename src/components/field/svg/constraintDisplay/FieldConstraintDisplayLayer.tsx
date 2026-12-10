@@ -8,7 +8,7 @@ import { IConstraintStoreKeyed } from "../../../../document/ConstraintStore";
 import { doc } from "../../../../document/DocumentManager";
 import FieldConstraintRangeLayer from "./FieldConstraintRangeLayer";
 import KeepInCircleOverlay from "./KeepInCircleOverlay";
-import KeepInRectangleOverlay from "./KeepInRectangleOverlay";
+import RectangleOverlay from "./RectangleOverlay";
 import PointAtOverlay from "./PointAtOverlay";
 import KeepOutCircleOverlay from "./KeepOutCircleOverlay";
 import { IHolonomicWaypointStore } from "../../../../document/HolonomicWaypointStore";
@@ -38,12 +38,14 @@ const overlays = {
     ></KeepInCircleOverlay>
   ),
   KeepInRectangle: (props: OverlayProps<"KeepInRectangle">) => (
-    <KeepInRectangleOverlay
+    <RectangleOverlay
+      key="KeepInRectangle"
       data={props.data.data}
       start={props.start}
       end={props.end}
       lineColor={props.lineColor}
-    ></KeepInRectangleOverlay>
+      color="green"
+    ></RectangleOverlay>
   ),
   KeepInLane: (props: OverlayProps<"KeepInLane">) => (
     <KeepInLaneOverlay
@@ -59,6 +61,16 @@ const overlays = {
       end={props.end}
       lineColor={props.lineColor}
     ></KeepOutCircleOverlay>
+  ),
+  KeepOutRectangle: (props: OverlayProps<"KeepOutRectangle">) => (
+    <RectangleOverlay
+      key="KeepOutRectangle"
+      data={props.data.data}
+      start={props.start}
+      end={props.end}
+      lineColor={props.lineColor}
+      color="red"
+    ></RectangleOverlay>
   ),
   StopPoint: () => <></>,
   MaxAcceleration: () => <></>,

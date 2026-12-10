@@ -64,6 +64,8 @@ class SwerveTrajectoryGenerator {
   void wpt_keep_in_lane(size_t index, Translation2d center_line_start,
                         Translation2d center_line_end, double tolerance);
   void wpt_keep_out_circle(size_t index, Translation2d center, double radius);
+  void wpt_keep_out_polygon(size_t index,
+                            rust::Vec<Translation2d> field_points);
 
   void sgmt_linear_velocity_direction(size_t from_index, size_t to_index,
                                       double angle);
@@ -86,6 +88,8 @@ class SwerveTrajectoryGenerator {
                          Translation2d center_line_end, double tolerance);
   void sgmt_keep_out_circle(size_t from_index, size_t to_index,
                             Translation2d center, double radius);
+  void sgmt_keep_out_polygon(size_t from_index, size_t to_index,
+                             rust::Vec<Translation2d> field_points);
 
   /// Adds a callback that will be called on each iteration of the solver.
   ///
@@ -132,6 +136,8 @@ class DifferentialTrajectoryGenerator {
   void wpt_keep_in_lane(size_t index, Translation2d center_line_start,
                         Translation2d center_line_end, double tolerance);
   void wpt_keep_out_circle(size_t index, Translation2d center, double radius);
+  void wpt_keep_out_polygon(size_t index,
+                            rust::Vec<Translation2d> field_points);
 
   void sgmt_linear_velocity_direction(size_t from_index, size_t to_index,
                                       double angle);
@@ -151,6 +157,8 @@ class DifferentialTrajectoryGenerator {
                          Translation2d center_line_end, double tolerance);
   void sgmt_keep_out_circle(size_t from_index, size_t to_index,
                             Translation2d center, double radius);
+  void sgmt_keep_out_polygon(size_t from_index, size_t to_index,
+                             rust::Vec<Translation2d> field_points);
 
   /// Adds a callback that will be called on each iteration of the solver.
   ///

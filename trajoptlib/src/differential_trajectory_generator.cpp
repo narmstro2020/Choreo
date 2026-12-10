@@ -313,6 +313,20 @@ DifferentialTrajectoryGenerator::DifferentialTrajectoryGenerator(
   }
 
   apply_initial_guess(initial_guess);
+
+  // This must happen after applying the initial guess, since the constraint uses
+  // the robot's initial poses to initialize its own decision variables
+  for (const auto& keep_out : path.keep_out_polygons) {
+    size_t start_index = get_index(Ns, keep_out.from_index, 0);
+    size_t end_index = get_index(Ns, keep_out.to_index, 0);
+
+    std::vector<Pose2v<double>> poses;
+    for (size_t index = start_index; index <= end_index; ++index) {
+      poses.emplace_back(x.at(index), y.at(index),
+                         Rotation2v<double>{θ.at(index)});
+    }
+    keep_out.constraint.apply(problem, poses);
+  }
 }
 
 std::expected<DifferentialSolution, slp::ExitStatus>

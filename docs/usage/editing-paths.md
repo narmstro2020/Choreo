@@ -91,10 +91,10 @@ From left to right:
     * Max Velocity equal to 0 on a segment will cause a generation failure.
 3. **Max Acceleration** (Both): Limits the maximum chassis acceleration throughout the scope.
 4. **Max Angular Velocity** (Both): Limits the maximum chassis angular velocity throughout the scope.
-    * Max Angular Velocity equal to 0 with multiple Pose waypoints in the scope will fail with a warning, even if the Pose headings are identical
-    * Max Angular Velocity equal to 0 with one Pose waypoint and some Translation or Empty waypoints can be used instead.
+    * Max Angular Velocity equal to 0 prevents the robot from rotating. On swerve drives, every Pose waypoint in the scope must have the same heading. On differential drives, the scope can only have one Pose waypoint. Otherwise, generation will fail with a warning.
+    * Translation and Empty waypoints in the scope will use the heading of the Pose waypoint.
 
-The following 5 constraints all have draggable shapes on the field tied to their configuration, which are visible when the constraint is selected in the sidebar. These shapes generally appear in the lower left corner of the field when the constraint is added.
+The following 6 constraints all have draggable shapes on the field tied to their configuration, which are visible when the constraint is selected in the sidebar. These shapes generally appear in the lower left corner of the field when the constraint is added.
 
 5. **Point At** (Both): Forces the the robot to face its front or back to a given point, within a given tolerance.
     * When added, a target shape appears at (0,0) and can be moved to the desired facing point.
@@ -107,6 +107,9 @@ The following 5 constraints all have draggable shapes on the field tied to their
     * This is used primarily to make the robot go in a mostly straight line.
     * If there are intermediate waypoints, the lane still goes straight between the start and end of the constraint range.
 9. **Keep Out Circle** (Both): Keep all portions of the bumper outside of the circle.
+    * See "Keep Out Regions" below.
+10. **Keep Out Rectangle** (Both): Keep all portions of the bumper outside of the rectangle.
+    * The optimizer adds a 1 cm margin around the rectangle. Any waypoint in the scope whose bumpers are closer than that will cause a generation failure.
     * See "Keep Out Regions" below.
 
 ### Adding Constraints
@@ -144,7 +147,8 @@ Keep out regions force the robot to avoid a certain area of the field throughout
 !!! tip
     1. Use empty waypoints to make the initial shape of the path avoid the keep-out-region.
     2. Drag the empty waypoints farther away from the region. This gives the path more detail and an initial shape that has room to shrink towards the boundary.
-    3. Minimize use of the keep-out region. Don't add every obstacle on the field to every path. If possible, restrict the constraint to only the portion of the trajectory that might collide.
+    3. Prefer segment scope over waypoint scope for keep-out rectangles, especially on differential drives. It generates more reliably and also keeps the robot out between waypoints.
+    4. Minimize use of the keep-out region. Don't add every obstacle on the field to every path. If possible, restrict the constraint to only the portion of the trajectory that might collide.
 
 ![Keep out constraints](../media/keep_out_circle.png)
 

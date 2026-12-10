@@ -20,6 +20,7 @@ import {
   GroupCommand,
   NamedCommand,
   Project,
+  SampleType,
   Trajectory,
   WaitCommand,
   type Expr,
@@ -239,6 +240,7 @@ const env = {
   },
   history: () => doc.history,
   vars: () => doc.variables,
+  driveType: (): SampleType => doc.type,
   renameVariable: renameVariable,
   exporter: async (uuid: string) => writeTrajectory(uuid).catch(tracing.error),
   create: getConstructors(() => doc.variables)

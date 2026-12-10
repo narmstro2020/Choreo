@@ -67,6 +67,24 @@ function addUnitToExpression(
   return new math.OperatorNode("*", "multiply", [expression, unitNode], true);
 }
 
+/**
+ * Gives a dimensionless expression the specified unit, such as `2` => `2 m`
+ * or `a + b` => `(a + b) * m`.
+ */
+function applyUnit(expression: MathNode, unit: Unit): MathNode {
+  const isLiteral = /^-?[\d.]+(e[+-]?\d+)?$/i.test(expression.toString());
+  if (isLiteral) {
+    return math.parse(`${expression.toString()} ${unit.toString()}`);
+  }
+  // This must be explicit multiplication, since `a (m / s)` is a function call.
+  const withUnit = new math.OperatorNode("*", "multiply", [
+    expression,
+    math.parse(unit.toString())
+  ]);
+  // Reparse so the tree is the same as it will be after saving and loading
+  return math.parse(withUnit.toString());
+}
+
 const isAlphaOriginal = Unit.isValidAlpha;
 math.Unit.isValidAlpha = function (c) {
   return isAlphaOriginal(c) || c == "#";
@@ -371,6 +389,15 @@ export const ExpressionStore = types
         });
         const result = transformed.evaluate(scope) ?? undefined;
 
+        // Units that fully cancel out, such as `1 m / 2 m`, leave a Unit
+        // without dimensions, which is really just a number.
+        if (
+          isUnit(result) &&
+          !isNull(result.value) &&
+          result.dimensions.every((d) => d === 0)
+        ) {
+          return result.value;
+        }
         return result;
       } catch {
         return undefined;
@@ -443,6 +470,22 @@ export const ExpressionStore = types
       }
       return defaultUnit?.toNumber(self.defaultUnit!.toString());
     },
+    /** Whether the expression is only a variable, or only a property of one */
+    get isVariableReference(): boolean {
+      let node = self.expr;
+      if (isAccessorNode(node)) {
+        node = node.object;
+      }
+      return isSymbolNode(node) && self.getScope().has(node.name);
+    },
+    /**
+     * Check that an expression can be used as the value of this store.
+     *
+     * Dimensionless expressions are treated as being in the default unit.
+     *
+     * @returns The expression to store, which has the default unit added
+     * if newNode was missing it, or undefined if newNode is invalid.
+     */
     validate(newNode: MathNode): MathNode | undefined {
       // number | BigNumber | bigint | Fraction | Complex | Unit
       let newNumber: MathType | undefined | null;
@@ -457,18 +500,14 @@ export const ExpressionStore = types
         tracing.error("evaluated to undefined or null");
         return undefined;
       }
-      // numbers are only valid on dimensionless expressions.
       if (typeof newNumber === "number") {
-        if (self.defaultUnit !== undefined) {
-          tracing.error("failed to evaluate: ", newNumber, "was dimensionless");
-          return undefined;
-        }
         if (!isFinite(newNumber)) {
           tracing.error("failed to evaluate: ", newNumber, "is infinite");
           return undefined;
         }
-        // number is finite and on a dimensionless expression.
-        return newNode;
+        return self.defaultUnit === undefined
+          ? newNode
+          : applyUnit(newNode, self.defaultUnit);
       }
       // Anything past this (BigNumber | bigint | Fraction | Complex) isn't supported
       if (!isUnit(newNumber)) {

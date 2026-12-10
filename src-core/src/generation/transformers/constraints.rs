@@ -16,6 +16,16 @@ fn fix_scope(idx: usize, removed_idxs: &[usize]) -> usize {
     idx - to_subtract
 }
 
+/// The corners of a rectangle, given one corner and the width and height.
+fn rectangle_corners(x: f64, y: f64, w: f64, h: f64) -> Vec<Translation2d> {
+    vec![
+        Translation2d { x, y },
+        Translation2d { x: x + w, y },
+        Translation2d { x: x + w, y: y + h },
+        Translation2d { x, y: y + h },
+    ]
+}
+
 pub struct ConstraintSetter {
     guess_points: Vec<usize>,
     constraint_idx: Vec<ConstraintIDX<f64>>,
@@ -137,12 +147,7 @@ impl SwerveGenerationTransformer for ConstraintSetter {
                     Some(to) => generator.sgmt_keep_in_circle(from, to, Translation2d { x, y }, r),
                 },
                 ConstraintData::KeepInRectangle { x, y, w, h } => {
-                    let field_points = vec![
-                        Translation2d { x, y },
-                        Translation2d { x: x + w, y },
-                        Translation2d { x: x + w, y: y + h },
-                        Translation2d { x, y: y + h },
-                    ];
+                    let field_points = rectangle_corners(x, y, w, h);
                     match to_opt {
                         None => generator.wpt_keep_in_polygon(from, field_points),
                         Some(to) => generator.sgmt_keep_in_polygon(from, to, field_points),
@@ -172,6 +177,13 @@ impl SwerveGenerationTransformer for ConstraintSetter {
                     None => generator.wpt_keep_out_circle(from, Translation2d { x, y }, r),
                     Some(to) => generator.sgmt_keep_out_circle(from, to, Translation2d { x, y }, r),
                 },
+                ConstraintData::KeepOutRectangle { x, y, w, h } => {
+                    let field_points = rectangle_corners(x, y, w, h);
+                    match to_opt {
+                        None => generator.wpt_keep_out_polygon(from, field_points),
+                        Some(to) => generator.sgmt_keep_out_polygon(from, to, field_points),
+                    }
+                }
             };
         }
     }
@@ -220,12 +232,7 @@ impl DifferentialGenerationTransformer for ConstraintSetter {
                     Some(to) => generator.sgmt_keep_in_circle(from, to, Translation2d { x, y }, r),
                 },
                 ConstraintData::KeepInRectangle { x, y, w, h } => {
-                    let field_points = vec![
-                        Translation2d { x, y },
-                        Translation2d { x: x + w, y },
-                        Translation2d { x: x + w, y: y + h },
-                        Translation2d { x, y: y + h },
-                    ];
+                    let field_points = rectangle_corners(x, y, w, h);
                     match to_opt {
                         None => generator.wpt_keep_in_polygon(from, field_points),
                         Some(to) => generator.sgmt_keep_in_polygon(from, to, field_points),
@@ -255,6 +262,13 @@ impl DifferentialGenerationTransformer for ConstraintSetter {
                     None => generator.wpt_keep_out_circle(from, Translation2d { x, y }, r),
                     Some(to) => generator.sgmt_keep_out_circle(from, to, Translation2d { x, y }, r),
                 },
+                ConstraintData::KeepOutRectangle { x, y, w, h } => {
+                    let field_points = rectangle_corners(x, y, w, h);
+                    match to_opt {
+                        None => generator.wpt_keep_out_polygon(from, field_points),
+                        Some(to) => generator.sgmt_keep_out_polygon(from, to, field_points),
+                    }
+                }
             };
         }
     }

@@ -2,8 +2,13 @@ import { Tooltip } from "@mui/material";
 import { observer } from "mobx-react";
 import { isAlive } from "mobx-state-tree";
 import React, { Component } from "react";
-import { IExpressionStore, math } from "../../document/ExpressionStore";
+import {
+  Dimensions,
+  IExpressionStore,
+  math
+} from "../../document/ExpressionStore";
 import styles from "./InputList.module.css";
+import SaveAsVariableButton from "./SaveAsVariableButton";
 import { IReactionDisposer, reaction } from "mobx";
 
 export type ExpressionInputProps = {
@@ -21,6 +26,8 @@ export type ExpressionInputProps = {
   titleTooltip?: string;
   /** Maximum width of the number input, in monospace characters */
   maxWidthCharacters?: number;
+  /** Whether to offer saving the value as a new variable. Default true. */
+  allowSaveAsVariable?: boolean;
 };
 
 type State = {
@@ -56,21 +63,39 @@ class Input extends Component<ExpressionInputProps, State> {
     return this.number.expr.toString();
   }
 
+  // Parse and validate the internal state.
+  // Returns undefined if it has a syntax error or isn't valid for the prop.
+  getEditedNode() {
+    try {
+      return this.number.validate(math.parse(this.state.editedValue));
+    } catch {
+      return undefined;
+    }
+  }
+
   // If the internal state is marked as matching the prop, use the prop's validity
   // Otherwise, validate the internal state.
   getValid(): boolean {
+    return this.state.matchesProp
+      ? this.number.valid
+      : this.getEditedNode() !== undefined;
+  }
+
+  // Explain why the internal state is invalid.
+  getIssue(): string {
+    let node;
     try {
-      if (!this.state.matchesProp) {
-        const newNode = this.number.validate(
-          math.parse(this.state.editedValue)
-        );
-        return newNode !== undefined;
-      } else {
-        return this.number.valid;
-      }
+      node = math.parse(this.state.editedValue);
     } catch {
-      return false;
+      return "Incomplete or invalid expression";
     }
+    if (this.number.evaluator(node) === undefined) {
+      return "Can't be evaluated. Check variable names and units.";
+    }
+    const { name, unit } = Dimensions[this.number.dimension];
+    return unit === undefined
+      ? "Must be a number without units"
+      : `Must be a ${name} (${unit.toString()})`;
   }
   // Reset the input to the prop and remove focus if currently focused.
   // This does not re-run onBlur if the input is not already focused.
@@ -111,6 +136,7 @@ class Input extends Component<ExpressionInputProps, State> {
     if (this.props.maxWidthCharacters !== undefined) {
       characters = Math.min(characters, this.props.maxWidthCharacters);
     }
+    const valid = this.getValid();
     return (
       <>
         {this.props.title instanceof Function ? (
@@ -130,49 +156,63 @@ class Input extends Component<ExpressionInputProps, State> {
             </span>
           </Tooltip>
         )}
-        <input
-          key={this.state.resetCounter}
-          ref={this.inputElemRef}
-          type="text"
-          className={
-            styles.Number +
-            (showNumberWhenDisabled ? " " + styles.ShowWhenDisabled : "") +
-            (this.getValid() ? " " : " " + styles.Invalid)
-          }
-          style={{
-            minWidth: `${characters}ch`,
-            gridColumn: "span 1"
-          }}
-          disabled={!this.props.enabled}
-          // The below is needed to make inputs on CommandDraggables work
-          onClick={(e) => e.stopPropagation()}
-          onBlur={(_e) => {
-            const newNode = this.number.validate(
-              math.parse(this.state.editedValue)
-            );
-            if (newNode !== undefined && !newNode.equals(this.number.expr)) {
-              this.number.set(newNode);
-            } else {
-              this.revert();
-            }
-            // Increment the reset counter to trigger a re-creation of the input
-            // and clear its internal undo history
-            this.triggerInputRecreate();
-          }}
-          onChange={(e) => {
-            this.update(e.target.value);
-            e.preventDefault();
-          }}
-          onKeyDown={(e) => {
-            if (e.key == "Enter") {
-              this.inputElemRef.current?.blur();
-            }
-          }}
-          value={this.state.editedValue}
-          autoComplete="off"
-          autoCorrect="off"
-          autoCapitalize="off"
-        ></input>
+        <span
+          className={styles.ExpressionCell}
+          // Allow shrinking to fit the panel, but not smaller than the contents
+          style={{ minWidth: `calc(${characters}ch + 20px)` }}
+        >
+          <Tooltip disableInteractive title={valid ? "" : this.getIssue()}>
+            <input
+              key={this.state.resetCounter}
+              ref={this.inputElemRef}
+              type="text"
+              className={
+                styles.Number +
+                (showNumberWhenDisabled ? " " + styles.ShowWhenDisabled : "") +
+                (valid ? " " : " " + styles.Invalid)
+              }
+              style={{
+                minWidth: `${characters}ch`
+              }}
+              disabled={!this.props.enabled}
+              // The below is needed to make inputs on CommandDraggables work
+              onClick={(e) => e.stopPropagation()}
+              onBlur={(_e) => {
+                const newNode = this.getEditedNode();
+                if (
+                  newNode !== undefined &&
+                  !newNode.equals(this.number.expr)
+                ) {
+                  this.number.set(newNode);
+                } else {
+                  this.revert();
+                }
+                // Increment the reset counter to trigger a re-creation of the input
+                // and clear its internal undo history
+                this.triggerInputRecreate();
+              }}
+              onChange={(e) => {
+                this.update(e.target.value);
+                e.preventDefault();
+              }}
+              onKeyDown={(e) => {
+                if (e.key == "Enter") {
+                  this.inputElemRef.current?.blur();
+                }
+              }}
+              value={this.state.editedValue}
+              autoComplete="off"
+              autoCorrect="off"
+              autoCapitalize="off"
+            ></input>
+          </Tooltip>
+          {(this.props.allowSaveAsVariable ?? true) && (
+            <SaveAsVariableButton
+              expression={this.number}
+              disabled={!this.props.enabled || !valid}
+            ></SaveAsVariableButton>
+          )}
+        </span>
       </>
     );
   }

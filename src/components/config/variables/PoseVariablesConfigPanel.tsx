@@ -77,6 +77,7 @@ const PoseVariablePanel = observer(
               key={name + ".x"}
               title={".x"}
               number={props.pose.x}
+              allowSaveAsVariable={false}
             ></ExpressionInput>
 
             <span></span>
@@ -87,6 +88,7 @@ const PoseVariablePanel = observer(
               key={name + ".y"}
               title={".y"}
               number={props.pose.y}
+              allowSaveAsVariable={false}
             ></ExpressionInput>
             <span></span>
             <span></span>
@@ -97,6 +99,7 @@ const PoseVariablePanel = observer(
               maxWidthCharacters={6}
               title={".heading"}
               number={props.pose.heading}
+              allowSaveAsVariable={false}
             ></ExpressionInput>
             <span></span>
           </>

@@ -2,26 +2,28 @@ import * as d3 from "d3";
 import { observer } from "mobx-react";
 import React, { Component } from "react";
 import { IConstraintDataStore } from "../../../../document/ConstraintDataStore";
-import {
-  ConstraintKey,
-  DataMap
-} from "../../../../document/ConstraintDefinitions";
+import { DataMap } from "../../../../document/ConstraintDefinitions";
 import { doc } from "../../../../document/DocumentManager";
 import { IHolonomicWaypointStore } from "../../../../document/HolonomicWaypointStore";
 
 const STROKE = 0.1;
 const DOT = 0.1;
 
-type Props<K extends ConstraintKey> = {
-  data: IConstraintDataStore<K>;
+type RectangleKey = "KeepInRectangle" | "KeepOutRectangle";
+
+type Props = {
+  data:
+    | IConstraintDataStore<"KeepInRectangle">
+    | IConstraintDataStore<"KeepOutRectangle">;
   start?: IHolonomicWaypointStore;
   end?: IHolonomicWaypointStore;
   lineColor: string;
+  /** The color of the region. */
+  color: string;
 };
-class KeepInRectangleOverlay extends Component<
-  Props<"KeepInRectangle">,
-  object
-> {
+/** The draggable region of a keep-in or keep-out rectangle. */
+class RectangleOverlay extends Component<Props, object> {
+  idPrefix = `dragTarget-${this.props.data.type}`;
   rootRef: React.RefObject<SVGGElement | null> = React.createRef<SVGGElement>();
   componentDidMount() {
     if (this.rootRef.current) {
@@ -37,9 +39,9 @@ class KeepInRectangleOverlay extends Component<
           doc.history.stopGroup();
         })
         .container(this.rootRef.current);
-      d3.select<SVGCircleElement, undefined>(
-        `#dragTarget-keepInRectangle`
-      ).call(dragHandleDrag);
+      d3.select<SVGCircleElement, undefined>(`#${this.idPrefix}`).call(
+        dragHandleDrag
+      );
 
       const dragHandleDragW = d3
         .drag<SVGCircleElement, undefined>()
@@ -52,9 +54,9 @@ class KeepInRectangleOverlay extends Component<
           doc.history.stopGroup();
         })
         .container(this.rootRef.current);
-      d3.select<SVGCircleElement, undefined>(
-        `#dragTarget-keepInRectangleW`
-      ).call(dragHandleDragW);
+      d3.select<SVGCircleElement, undefined>(`#${this.idPrefix}W`).call(
+        dragHandleDragW
+      );
 
       const dragHandleDragWH = d3
         .drag<SVGCircleElement, undefined>()
@@ -67,9 +69,9 @@ class KeepInRectangleOverlay extends Component<
           doc.history.stopGroup();
         })
         .container(this.rootRef.current);
-      d3.select<SVGCircleElement, undefined>(
-        `#dragTarget-keepInRectangleWH`
-      ).call(dragHandleDragWH);
+      d3.select<SVGCircleElement, undefined>(`#${this.idPrefix}WH`).call(
+        dragHandleDragWH
+      );
 
       const dragHandleDragH = d3
         .drag<SVGCircleElement, undefined>()
@@ -82,9 +84,9 @@ class KeepInRectangleOverlay extends Component<
           doc.history.stopGroup();
         })
         .container(this.rootRef.current);
-      d3.select<SVGCircleElement, undefined>(
-        `#dragTarget-keepInRectangleH`
-      ).call(dragHandleDragH);
+      d3.select<SVGCircleElement, undefined>(`#${this.idPrefix}H`).call(
+        dragHandleDragH
+      );
 
       const dragHandleRegion = d3
         .drag<SVGCircleElement, undefined>()
@@ -97,15 +99,14 @@ class KeepInRectangleOverlay extends Component<
           doc.history.stopGroup();
         })
         .container(this.rootRef.current);
-      d3.select<SVGCircleElement, undefined>(
-        `#dragTarget-keepInRectangleRegion`
-      ).call(dragHandleRegion);
+      d3.select<SVGCircleElement, undefined>(`#${this.idPrefix}Region`).call(
+        dragHandleRegion
+      );
     }
   }
 
   dragPointTranslate(event: any, xOffset: boolean, yOffset: boolean) {
     const data = this.props.data;
-    console.log(xOffset, yOffset);
     data.x.set(data.serialize.props.x.val + event.dx * (xOffset ? 0.0 : 1.0));
     data.y.set(data.serialize.props.y.val + event.dy * (yOffset ? 0.0 : 1.0));
 
@@ -139,7 +140,8 @@ class KeepInRectangleOverlay extends Component<
   }
 
   render() {
-    const data = this.props.data.serialize as DataMap["KeepInRectangle"];
+    const data = this.props.data.serialize as DataMap[RectangleKey];
+    const color = this.props.color;
     const x = data.props.x.val;
     const y = data.props.y.val;
     const w = data.props.w.val;
@@ -152,9 +154,9 @@ class KeepInRectangleOverlay extends Component<
           y={h >= 0 ? y : y + h}
           width={Math.abs(w)}
           height={Math.abs(h)}
-          fill={"green"}
+          fill={color}
           fillOpacity={0.1}
-          id="dragTarget-keepInRectangleRegion"
+          id={`${this.idPrefix}Region`}
         ></rect>
         {/*Border Rect*/}
         <rect
@@ -164,46 +166,46 @@ class KeepInRectangleOverlay extends Component<
           height={Math.abs(h)}
           fill={"transparent"}
           pointerEvents={"visibleStroke"}
-          stroke={"green"}
+          stroke={color}
           strokeWidth={STROKE}
           strokeOpacity={1.0}
-          id="dragTarget-keepInRectangleRegion"
+          id={`${this.idPrefix}Region`}
         ></rect>
         {/* Corners */}
         <circle
           cx={x}
           cy={y}
           r={DOT}
-          fill={"green"}
+          fill={color}
           fillOpacity={1.0}
-          id="dragTarget-keepInRectangle"
+          id={this.idPrefix}
         ></circle>
         <circle
           cx={x + w}
           cy={y}
           r={DOT}
-          fill={"green"}
+          fill={color}
           fillOpacity={1.0}
-          id="dragTarget-keepInRectangleW"
+          id={`${this.idPrefix}W`}
         ></circle>
         <circle
           cx={x + w}
           cy={y + h}
           r={DOT}
-          fill={"green"}
+          fill={color}
           fillOpacity={1.0}
-          id="dragTarget-keepInRectangleWH"
+          id={`${this.idPrefix}WH`}
         ></circle>
         <circle
           cx={x}
           cy={y + h}
           r={DOT}
-          fill={"green"}
+          fill={color}
           fillOpacity={1.0}
-          id="dragTarget-keepInRectangleH"
+          id={`${this.idPrefix}H`}
         ></circle>
       </g>
     );
   }
 }
-export default observer(KeepInRectangleOverlay);
+export default observer(RectangleOverlay);

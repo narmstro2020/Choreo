@@ -132,6 +132,15 @@ void SwerveTrajectoryGenerator::wpt_keep_out_circle(size_t index,
   path_builder.wpt_keep_out_circle(index, {center.x, center.y}, radius);
 }
 
+void SwerveTrajectoryGenerator::wpt_keep_out_polygon(
+    size_t index, rust::Vec<Translation2d> field_points) {
+  std::vector<trajopt::Translation2d> cpp_field_points;
+  for (const auto& field_point : field_points) {
+    cpp_field_points.emplace_back(field_point.x, field_point.y);
+  }
+  path_builder.wpt_keep_out_polygon(index, cpp_field_points);
+}
+
 void SwerveTrajectoryGenerator::sgmt_linear_velocity_direction(
     size_t from_index, size_t to_index, double angle) {
   path_builder.sgmt_linear_velocity_direction(from_index, to_index, angle);
@@ -196,6 +205,15 @@ void SwerveTrajectoryGenerator::sgmt_keep_out_circle(size_t from_index,
                                                      double radius) {
   path_builder.sgmt_keep_out_circle(from_index, to_index, {center.x, center.y},
                                     radius);
+}
+
+void SwerveTrajectoryGenerator::sgmt_keep_out_polygon(
+    size_t from_index, size_t to_index, rust::Vec<Translation2d> field_points) {
+  std::vector<trajopt::Translation2d> cpp_field_points;
+  for (const auto& field_point : field_points) {
+    cpp_field_points.emplace_back(field_point.x, field_point.y);
+  }
+  path_builder.sgmt_keep_out_polygon(from_index, to_index, cpp_field_points);
 }
 
 void SwerveTrajectoryGenerator::add_callback(
@@ -369,6 +387,15 @@ void DifferentialTrajectoryGenerator::wpt_keep_out_circle(size_t index,
   path_builder.wpt_keep_out_circle(index, {center.x, center.y}, radius);
 }
 
+void DifferentialTrajectoryGenerator::wpt_keep_out_polygon(
+    size_t index, rust::Vec<Translation2d> field_points) {
+  std::vector<trajopt::Translation2d> cpp_field_points;
+  for (const auto& field_point : field_points) {
+    cpp_field_points.emplace_back(field_point.x, field_point.y);
+  }
+  path_builder.wpt_keep_out_polygon(index, cpp_field_points);
+}
+
 void DifferentialTrajectoryGenerator::sgmt_linear_velocity_direction(
     size_t from_index, size_t to_index, double angle) {
   path_builder.sgmt_linear_velocity_direction(from_index, to_index, angle);
@@ -423,6 +450,15 @@ void DifferentialTrajectoryGenerator::sgmt_keep_out_circle(size_t from_index,
                                                            double radius) {
   path_builder.sgmt_keep_out_circle(from_index, to_index, {center.x, center.y},
                                     radius);
+}
+
+void DifferentialTrajectoryGenerator::sgmt_keep_out_polygon(
+    size_t from_index, size_t to_index, rust::Vec<Translation2d> field_points) {
+  std::vector<trajopt::Translation2d> cpp_field_points;
+  for (const auto& field_point : field_points) {
+    cpp_field_points.emplace_back(field_point.x, field_point.y);
+  }
+  path_builder.sgmt_keep_out_polygon(from_index, to_index, cpp_field_points);
 }
 
 void DifferentialTrajectoryGenerator::add_callback(

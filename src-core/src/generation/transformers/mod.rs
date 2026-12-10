@@ -114,7 +114,7 @@ impl TrajectoryFileGenerator {
         // Adjust non-equality-constrained waypoint headings to fit trajectory
         // constraints; error if impossible. Estimate control intervals
         let mut params = trajectory_file.params.snapshot();
-        adjust_headings(&mut params)?;
+        adjust_headings(&mut params, project.r#type)?;
         set_initial_guess(&mut params);
         let counts_vec = guess_control_interval_counts(&project.config.snapshot(), &params)?;
         update_control_intervals(&mut params, &counts_vec);

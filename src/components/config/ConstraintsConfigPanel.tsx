@@ -45,7 +45,9 @@ class ConstraintsConfigPanel extends Component<Props, State> {
       <div
         className={styles.WaypointPanel}
         style={{
-          width: `min(80%, max(300px, calc(${pointcount} * 3ch + 8ch)))`
+          // Grow to fit long expressions
+          minWidth: `min(80%, max(300px, calc(${pointcount} * 3ch + 8ch)))`,
+          maxWidth: "80%"
         }}
       >
         <ScopeSlider
@@ -102,6 +104,22 @@ class ConstraintsConfigPanel extends Component<Props, State> {
             }
           })}
         </ExpressionInputList>
+        {constraint.issues(points).map((issue) => (
+          <span
+            key={issue}
+            role="alert"
+            style={{
+              color: "#ff8a80",
+              fontSize: "0.8em",
+              paddingTop: "4px",
+              // Wrap to the width of the panel instead of widening it
+              width: 0,
+              minWidth: "100%"
+            }}
+          >
+            {issue}
+          </span>
+        ))}
       </div>
     );
   }

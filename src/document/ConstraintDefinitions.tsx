@@ -1,5 +1,6 @@
 import {
   ArrowCircleDown,
+  DisabledByDefaultOutlined,
   DoNotDisturb,
   NearMe,
   StopCircleOutlined,
@@ -75,6 +76,12 @@ export type ConstraintDataTypeMap = {
     y: Expr;
     r: Expr;
   };
+  KeepOutRectangle: {
+    x: Expr;
+    y: Expr;
+    w: Expr;
+    h: Expr;
+  };
 };
 export type DataMap = {
   [K in keyof ConstraintDataTypeMap]: IConstraintData<
@@ -141,7 +148,7 @@ export const ConstraintDefinitions: defs = {
         name: "Max Angular Velocity",
         description: "Maximum Angular Velocity of robot chassis",
         dimension: Dimensions.AngVel,
-        defaultVal: { exp: "0 rad/s", val: 0 }
+        defaultVal: { exp: "180 deg/s", val: Math.PI }
       }
     },
     wptScope: true,
@@ -294,7 +301,44 @@ export const ConstraintDefinitions: defs = {
     },
     wptScope: true,
     sgmtScope: true
-  } satisfies ConstraintDefinition<"KeepOutCircle">
+  } satisfies ConstraintDefinition<"KeepOutCircle">,
+  KeepOutRectangle: {
+    type: "KeepOutRectangle" as const,
+    name: "Keep Out Rectangle",
+    shortName: "Keep Out Rect",
+    description: "Keep the robot's bumpers outside of a rectangular region",
+    icon: <DisabledByDefaultOutlined />,
+    properties: {
+      x: {
+        name: "X",
+        description:
+          "The x coordinate of the bottom left of the keep-out region",
+        dimension: Dimensions.Length,
+        defaultVal: { exp: "0 m", val: 0 }
+      },
+      y: {
+        name: "Y",
+        description:
+          "The y coordinate of the bottom left of the keep-out region",
+        dimension: Dimensions.Length,
+        defaultVal: { exp: "0 m", val: 0 }
+      },
+      w: {
+        name: "W",
+        description: "The width of the keep-out region",
+        dimension: Dimensions.Length,
+        defaultVal: { exp: "1 m", val: 1 }
+      },
+      h: {
+        name: "H",
+        description: "The height of the keep-out region",
+        dimension: Dimensions.Length,
+        defaultVal: { exp: "1 m", val: 1 }
+      }
+    },
+    wptScope: true,
+    sgmtScope: true
+  } satisfies ConstraintDefinition<"KeepOutRectangle">
 };
 
 export type ConstraintKey = keyof DataMap;

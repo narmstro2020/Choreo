@@ -249,6 +249,20 @@ class TRAJOPT_DLLEXPORT PathBuilder {
     }
   }
 
+  /// Applies a keep-out polygon constraint to a waypoint.
+  ///
+  /// Applies to the robot bumpers.
+  ///
+  /// @param index The waypoint's index.
+  /// @param field_points The points defining the keep-out polygon (must be
+  ///     convex).
+  void wpt_keep_out_polygon(size_t index,
+                            std::span<const Translation2d> field_points) {
+    for (const auto& bumper : bumpers) {
+      add_keep_out_polygon(index, index, bumper, field_points);
+    }
+  }
+
   /// Applies a linear velocity direction constraint between two waypoints.
   ///
   /// @param from_index The first waypoint's index.
@@ -398,6 +412,21 @@ class TRAJOPT_DLLEXPORT PathBuilder {
     }
   }
 
+  /// Applies a keep-out polygon constraint between two waypoints.
+  ///
+  /// Applies to the robot bumpers.
+  ///
+  /// @param from_index The first waypoint's index.
+  /// @param to_index The second waypoint's index.
+  /// @param field_points The points defining the keep-out polygon (must be
+  ///     convex).
+  void sgmt_keep_out_polygon(size_t from_index, size_t to_index,
+                             std::span<const Translation2d> field_points) {
+    for (const auto& bumper : bumpers) {
+      add_keep_out_polygon(from_index, to_index, bumper, field_points);
+    }
+  }
+
   /// Adds a callback to retrieve the state of the solver as a Solution.
   ///
   /// This callback will run on every iteration of the solver.
@@ -485,6 +514,26 @@ class TRAJOPT_DLLEXPORT PathBuilder {
       path.waypoints.at(index).waypoint_constraints.push_back(constraint);
       path.waypoints.at(index).segment_constraints.push_back(constraint);
     }
+  }
+
+  /// Adds a keep-out polygon to a range of waypoints.
+  ///
+  /// @param from_index The first waypoint's index.
+  /// @param to_index The last waypoint's index.
+  /// @param bumper The bumper to keep out of the polygon.
+  /// @param field_points The points defining the keep-out polygon.
+  void add_keep_out_polygon(size_t from_index, size_t to_index,
+                            const KeepOutRegion& bumper,
+                            std::span<const Translation2d> field_points) {
+    assert(from_index <= to_index);
+
+    new_wpts(to_index);
+    path.keep_out_polygons.push_back(
+        {from_index,
+         to_index,
+         KeepOutPolygonConstraint{bumper.points,
+                                  {field_points.begin(), field_points.end()},
+                                  bumper.safety_distance}});
   }
 
   /// Adds new waypoints up to and including the given index.

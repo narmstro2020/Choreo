@@ -158,6 +158,9 @@ pub enum ConstraintData<T: SnapshottableType> {
     /// A constraint to contain the bumpers outside a circlular region of the
     /// field
     KeepOutCircle { x: T, y: T, r: T },
+    /// A constraint to contain the bumpers outside a rectangular region of the
+    /// field
+    KeepOutRectangle { x: T, y: T, w: T, h: T },
 }
 
 impl<T: SnapshottableType> ConstraintData<T> {
@@ -212,6 +215,12 @@ impl<T: SnapshottableType> ConstraintData<T> {
                 x: x.snapshot(),
                 y: y.snapshot(),
                 r: r.snapshot(),
+            },
+            ConstraintData::KeepOutRectangle { x, y, w, h } => ConstraintData::KeepOutRectangle {
+                x: x.snapshot(),
+                y: y.snapshot(),
+                w: w.snapshot(),
+                h: h.snapshot(),
             },
         }
     }

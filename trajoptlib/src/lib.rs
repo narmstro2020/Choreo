@@ -243,6 +243,12 @@ mod ffi {
             radius: f64,
         );
 
+        fn wpt_keep_out_polygon(
+            self: Pin<&mut SwerveTrajectoryGenerator>,
+            index: usize,
+            field_points: Vec<Translation2d>,
+        );
+
         // Constraints with segment scope
 
         fn sgmt_linear_velocity_direction(
@@ -313,6 +319,13 @@ mod ffi {
             to_index: usize,
             center: Translation2d,
             radius: f64,
+        );
+
+        fn sgmt_keep_out_polygon(
+            self: Pin<&mut SwerveTrajectoryGenerator>,
+            from_index: usize,
+            to_index: usize,
+            field_points: Vec<Translation2d>,
         );
 
         // Trajectory generator functions
@@ -437,6 +450,12 @@ mod ffi {
             radius: f64,
         );
 
+        fn wpt_keep_out_polygon(
+            self: Pin<&mut DifferentialTrajectoryGenerator>,
+            index: usize,
+            field_points: Vec<Translation2d>,
+        );
+
         // Constraints with waypoint scope
 
         fn sgmt_linear_velocity_direction(
@@ -498,6 +517,13 @@ mod ffi {
             to_index: usize,
             center: Translation2d,
             radius: f64,
+        );
+
+        fn sgmt_keep_out_polygon(
+            self: Pin<&mut DifferentialTrajectoryGenerator>,
+            from_index: usize,
+            to_index: usize,
+            field_points: Vec<Translation2d>,
         );
 
         // Trajectory generator
@@ -784,6 +810,21 @@ impl SwerveTrajectoryGenerator {
         )
     }
 
+    /// Applies a keep-out polygon constraint to a waypoint.
+    ///
+    /// Applies to the robot bumpers.
+    ///
+    /// * `index` - The waypoint's index.
+    /// * `field_points` - The vertices of the keep-out polygon, which must be
+    ///   convex.
+    pub fn wpt_keep_out_polygon(&mut self, index: usize, field_points: Vec<Translation2d>) {
+        crate::ffi::SwerveTrajectoryGenerator::wpt_keep_out_polygon(
+            self.generator.pin_mut(),
+            index,
+            field_points,
+        )
+    }
+
     // Constraints with segment scope
 
     /// Applies a linear velocity direction constraint between two waypoints.
@@ -985,6 +1026,28 @@ impl SwerveTrajectoryGenerator {
             to_index,
             center,
             radius,
+        );
+    }
+
+    /// Applies a keep-out polygon constraint between two waypoints.
+    ///
+    /// Applies to the robot bumpers.
+    ///
+    /// * `from_index` - The first waypoint's index.
+    /// * `to_index` - The second waypoint's index.
+    /// * `field_points` - The vertices of the keep-out polygon, which must be
+    ///   convex.
+    pub fn sgmt_keep_out_polygon(
+        &mut self,
+        from_index: usize,
+        to_index: usize,
+        field_points: Vec<Translation2d>,
+    ) {
+        crate::ffi::SwerveTrajectoryGenerator::sgmt_keep_out_polygon(
+            self.generator.pin_mut(),
+            from_index,
+            to_index,
+            field_points,
         );
     }
 
@@ -1299,6 +1362,21 @@ impl DifferentialTrajectoryGenerator {
         )
     }
 
+    /// Applies a keep-out polygon constraint to a waypoint.
+    ///
+    /// Applies to the robot bumpers.
+    ///
+    /// * `index` - The waypoint's index.
+    /// * `field_points` - The vertices of the keep-out polygon, which must be
+    ///   convex.
+    pub fn wpt_keep_out_polygon(&mut self, index: usize, field_points: Vec<Translation2d>) {
+        crate::ffi::DifferentialTrajectoryGenerator::wpt_keep_out_polygon(
+            self.generator.pin_mut(),
+            index,
+            field_points,
+        )
+    }
+
     // Constraints with segment scope
 
     /// Applies a linear velocity direction constraint between two waypoints.
@@ -1475,6 +1553,28 @@ impl DifferentialTrajectoryGenerator {
             to_index,
             center,
             radius,
+        );
+    }
+
+    /// Applies a keep-out polygon constraint between two waypoints.
+    ///
+    /// Applies to the robot bumpers.
+    ///
+    /// * `from_index` - The first waypoint's index.
+    /// * `to_index` - The second waypoint's index.
+    /// * `field_points` - The vertices of the keep-out polygon, which must be
+    ///   convex.
+    pub fn sgmt_keep_out_polygon(
+        &mut self,
+        from_index: usize,
+        to_index: usize,
+        field_points: Vec<Translation2d>,
+    ) {
+        crate::ffi::DifferentialTrajectoryGenerator::sgmt_keep_out_polygon(
+            self.generator.pin_mut(),
+            from_index,
+            to_index,
+            field_points,
         );
     }
 

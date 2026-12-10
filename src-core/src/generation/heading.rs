@@ -3,12 +3,21 @@ use std::f64::consts::PI;
 use crate::generation::angle_modulus;
 use crate::izip;
 use crate::spec::trajectory::ConstraintData::{MaxAngularVelocity, PointAt};
-use crate::spec::trajectory::{ConstraintIDX, ConstraintScope, Parameters};
+use crate::spec::trajectory::{ConstraintIDX, ConstraintScope, DriveType, Parameters};
 use crate::{ChoreoError, ChoreoResult};
 
+/// The largest difference between headings, in radians, that the solver
+/// tolerates when the angular velocity between them is constrained to 0.
+const HEADING_TOLERANCE: f64 = 1e-5;
+
+/// Whether two headings are the same direction, such as 180 and -180 degrees.
+fn headings_match(a: f64, b: f64) -> bool {
+    angle_modulus(a - b).abs() <= HEADING_TOLERANCE
+}
+
 // This should be used before sending to solver
-pub fn adjust_headings(params: &mut Parameters<f64>) -> ChoreoResult<()> {
-    let new_headings = calculate_adjusted_headings(params)?;
+pub fn adjust_headings(params: &mut Parameters<f64>, drive_type: DriveType) -> ChoreoResult<()> {
+    let new_headings = calculate_adjusted_headings(params, drive_type)?;
     // new_headings, set to file
     for (i, &h) in new_headings.iter().enumerate() {
         params.waypoints[i].heading = h;
@@ -16,7 +25,10 @@ pub fn adjust_headings(params: &mut Parameters<f64>) -> ChoreoResult<()> {
     Ok(())
 }
 
-pub fn calculate_adjusted_headings(params: &Parameters<f64>) -> ChoreoResult<Vec<f64>> {
+pub fn calculate_adjusted_headings(
+    params: &Parameters<f64>,
+    drive_type: DriveType,
+) -> ChoreoResult<Vec<f64>> {
     let waypoints = &params.waypoints;
 
     let num_wpts = waypoints.len();
@@ -154,30 +166,43 @@ pub fn calculate_adjusted_headings(params: &Parameters<f64>) -> ChoreoResult<Vec
         }
     }
 
-    // check for multiple pose waypoints in 0 angular velocity range
-    // if only one pose, return that heading
-    let mut idx_mult_pose = 0;
-    while idx_mult_pose < num_wpts {
-        if sgmt_has_0_ang_vel[idx_mult_pose] > 0 {
-            let mut num_pose_wpts_in_zero_ang_vel_sgmt = 0;
-
-            for &zero_count in sgmt_has_0_ang_vel.iter().skip(idx_mult_pose) {
-                if waypoints[idx_mult_pose].fix_heading {
-                    num_pose_wpts_in_zero_ang_vel_sgmt += 1;
-                }
-                if zero_count == 0 {
-                    break;
-                }
-                idx_mult_pose += 1;
-            }
-            if num_pose_wpts_in_zero_ang_vel_sgmt > 1 {
+    // The heading can't change in a 0 angular velocity range,
+    // so check that all pose waypoints within each range have the same heading.
+    // Only holonomic drives can hold a heading while moving in any direction,
+    // so other drives can't have more than one pose waypoint in each range.
+    let holonomic = matches!(drive_type, DriveType::Swerve);
+    let mut range_pose: Option<usize> = None;
+    for (idx, wpt) in waypoints.iter().enumerate() {
+        if idx > 0 && sgmt_has_0_ang_vel[idx - 1] == 0 {
+            // this waypoint isn't connected to the previous one
+            range_pose = None;
+        }
+        if !wpt.fix_heading {
+            continue;
+        }
+        if let Some(pose) = range_pose {
+            if !holonomic {
                 return Err(ChoreoError::HeadingConflict(
-                    idx_mult_pose + 1,
-                    "Multiple Pose waypoints within 0 maxAngVel Constraints".to_string(),
+                    idx + 1,
+                    format!(
+                        "Max Angular Velocity is 0, but waypoints {} and {} are both Pose waypoints. Only swerve drives support this",
+                        pose + 1,
+                        idx + 1
+                    ),
+                ));
+            }
+            if !headings_match(waypoints[pose].heading, wpt.heading) {
+                return Err(ChoreoError::HeadingConflict(
+                    idx + 1,
+                    format!(
+                        "Max Angular Velocity is 0, but waypoints {} and {} have different headings",
+                        pose + 1,
+                        idx + 1
+                    ),
                 ));
             }
         } else {
-            idx_mult_pose += 1;
+            range_pose = Some(idx);
         }
     }
 
@@ -222,9 +247,13 @@ pub fn calculate_adjusted_headings(params: &Parameters<f64>) -> ChoreoResult<Vec
                     }
                 }
             }
+            // Pose waypoints keep their own heading, since equivalent headings
+            // can be different numbers
             headings_from_constraints[start.unwrap()..=wpt_idx]
                 .iter_mut()
-                .for_each(|x| *x = last_fixed);
+                .zip(&waypoints[start.unwrap()..=wpt_idx])
+                .filter(|(_, w)| !w.fix_heading)
+                .for_each(|(x, _)| *x = last_fixed);
             start = None;
             last_fixed = None;
         }
@@ -373,4 +402,120 @@ macro_rules! izip {
                 $crate::izip!(@closure a => (a) $( , $rest )*)
             )
     };
+}
+
+#[cfg(test)]
+mod tests {
+    use std::f64::consts::PI;
+
+    use super::calculate_adjusted_headings;
+    use crate::ChoreoError;
+    use crate::spec::trajectory::{
+        Constraint, ConstraintData, DriveType, Parameters, Waypoint, WaypointID,
+    };
+
+    /// Makes a path from headings, where `None` is a translation waypoint,
+    /// and from ranges that have 0 max angular velocity.
+    fn path(headings: &[Option<f64>], ranges: &[(usize, usize)]) -> Parameters<f64> {
+        Parameters {
+            waypoints: headings
+                .iter()
+                .enumerate()
+                .map(|(i, heading)| Waypoint {
+                    x: i as f64,
+                    y: 0.0,
+                    heading: heading.unwrap_or(0.0),
+                    intervals: 40,
+                    split: false,
+                    fix_translation: true,
+                    fix_heading: heading.is_some(),
+                    override_intervals: false,
+                    is_initial_guess: false,
+                })
+                .collect(),
+            constraints: ranges
+                .iter()
+                .map(|&(from, to)| Constraint {
+                    from: WaypointID::Idx(from),
+                    to: Some(WaypointID::Idx(to)),
+                    data: ConstraintData::MaxAngularVelocity { max: 0.0 },
+                    enabled: true,
+                })
+                .collect(),
+            target_dt: 0.05,
+        }
+    }
+
+    fn assert_conflict(params: &Parameters<f64>, drive_type: DriveType, waypoint: usize) {
+        match calculate_adjusted_headings(params, drive_type) {
+            Err(ChoreoError::HeadingConflict(idx, _)) => assert_eq!(idx, waypoint),
+            other => panic!("expected a heading conflict, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn zero_ang_vel_allows_matching_poses() {
+        let params = path(&[Some(0.5), None, Some(0.5)], &[(0, 2)]);
+        assert_eq!(
+            calculate_adjusted_headings(&params, DriveType::Swerve).unwrap(),
+            vec![0.5, 0.5, 0.5]
+        );
+    }
+
+    #[test]
+    fn zero_ang_vel_allows_equivalent_poses() {
+        for (a, b) in [(PI, -PI), (0.0, 2.0 * PI), (PI / 2.0, 1.5708)] {
+            let params = path(&[Some(a), Some(b)], &[(0, 1)]);
+            assert_eq!(
+                calculate_adjusted_headings(&params, DriveType::Swerve).unwrap(),
+                vec![a, b]
+            );
+        }
+    }
+
+    #[test]
+    fn zero_ang_vel_rejects_different_poses() {
+        assert_conflict(
+            &path(&[Some(0.0), Some(0.5)], &[(0, 1)]),
+            DriveType::Swerve,
+            2,
+        );
+        assert_conflict(
+            &path(&[Some(0.0), None, Some(0.001)], &[(0, 2)]),
+            DriveType::Swerve,
+            3,
+        );
+        // Connected ranges act as one
+        assert_conflict(
+            &path(&[Some(0.0), None, Some(0.5)], &[(0, 1), (1, 2)]),
+            DriveType::Swerve,
+            3,
+        );
+    }
+
+    #[test]
+    fn zero_ang_vel_ranges_are_independent() {
+        let params = path(
+            &[Some(0.0), Some(0.0), Some(1.0), Some(1.0)],
+            &[(0, 1), (2, 3)],
+        );
+        assert_eq!(
+            calculate_adjusted_headings(&params, DriveType::Swerve).unwrap(),
+            vec![0.0, 0.0, 1.0, 1.0]
+        );
+    }
+
+    #[test]
+    fn zero_ang_vel_allows_one_pose_on_differential() {
+        let params = path(&[Some(0.5), None], &[(0, 1)]);
+        assert_eq!(
+            calculate_adjusted_headings(&params, DriveType::Differential).unwrap(),
+            vec![0.5, 0.5]
+        );
+        assert_conflict(
+            &path(&[Some(0.5), Some(0.5)], &[(0, 1)]),
+            DriveType::Differential,
+            2,
+        );
+    }
 }

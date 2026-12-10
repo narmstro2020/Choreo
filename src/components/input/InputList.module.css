@@ -65,6 +65,19 @@
   border-bottom: none;
 }
 
+.ExpressionCell {
+  display: flex;
+  align-items: center;
+}
+.SaveAsVariable {
+  flex-shrink: 0;
+  opacity: 0;
+}
+.ExpressionCell:hover .SaveAsVariable,
+.ExpressionCell:focus-within .SaveAsVariable {
+  opacity: 1;
+}
+
 .Suffix {
   min-width: max-content;
   text-align: left;

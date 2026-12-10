@@ -4,6 +4,7 @@ import { doc } from "../../document/DocumentManager";
 import { observer } from "mobx-react";
 import { MathNode } from "mathjs";
 import { math } from "../../document/ExpressionStore";
+import { isNameIssueError } from "../../document/path/NameIsIdentifier";
 type Props = {
   setXExpression: (expr: MathNode) => void;
   setYExpression: (expr: MathNode) => void;
@@ -14,6 +15,8 @@ type Props = {
 };
 export interface PoseVariableWithCustom {
   isAdd?: boolean;
+  /** Shown to explain why the typed name can't be added */
+  isInvalid?: boolean;
   title: string;
   variableName: string;
 }
@@ -34,6 +37,7 @@ class PoseAssignToWaypointDropdown extends Component<Props, State> {
         key={this.state.recreateCounter}
         size="small"
         options={options}
+        getOptionDisabled={(option) => option.isInvalid ?? false}
         getOptionLabel={(option) => {
           // Value selected with enter, right from the input
           if (typeof option === "string") {
@@ -103,9 +107,16 @@ class PoseAssignToWaypointDropdown extends Component<Props, State> {
               (option) => inputValue === option.title
             );
             if (inputValue !== "" && !isExisting) {
+              const issue = isNameIssueError(
+                doc.variables.validateName(inputValue, "")
+              );
               filtered.push({
-                isAdd: true,
-                title: `Add this pose as "${inputValue}"`,
+                isAdd: issue === undefined,
+                isInvalid: issue !== undefined,
+                title:
+                  issue === undefined
+                    ? `Add this pose as "${inputValue}"`
+                    : `Can't add "${inputValue}": ${issue.uiMessage}`,
                 variableName: inputValue
               });
             }

@@ -42,6 +42,7 @@ const VariablePanel = observer(
             ></VariableRenamingInput>
           )}
           number={props.expression}
+          allowSaveAsVariable={false}
         ></ExpressionInput>
         {props.actionButton()}
       </>
@@ -72,9 +73,12 @@ const AddVariablePanel = observer((props: AddVariablePanelProps) => {
               isNameIssueError(doc.variables.validateName(props.name, "")) ===
               undefined
             ) {
+              // Changing the type can leave the expression without a unit
+              const expr =
+                props.expr.validate(props.expr.expr) ?? props.expr.expr;
               doc.variables.add(
                 props.name,
-                props.expr.serialize.exp,
+                expr.toString(),
                 props.expr.dimension
               );
               props.setName("");

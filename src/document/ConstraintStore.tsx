@@ -7,6 +7,10 @@ import { ConstraintKey } from "./ConstraintDefinitions";
 import { Env } from "./DocumentManager";
 import { IHolonomicWaypointStore } from "./HolonomicWaypointStore";
 import { findUUIDIndex, getByWaypointID } from "./path/utils";
+import { angleModulus } from "../util/MathUtil";
+
+// Matches HEADING_TOLERANCE in src-core/src/generation/heading.rs
+const HEADING_TOLERANCE = 1e-5;
 
 export const WaypointScope = types.union(
   types.literal("first"),
@@ -74,6 +78,47 @@ export const ConstraintStore = types
       return findUUIDIndex(waypoint.uuid, points);
     },
 
+    /**
+     * Explains the conflict if this prevents the robot from rotating between
+     * pose waypoints. Swerve drives allow this if the headings are the same.
+     * Matches the check in src-core/src/generation/heading.rs.
+     */
+    headingConflict(points: IHolonomicWaypointStore[]): string | undefined {
+      if (!self.enabled || self.data.type !== "MaxAngularVelocity") {
+        return undefined;
+      }
+      const { max } = (self as IConstraintStoreKeyed<"MaxAngularVelocity">)
+        .data;
+      const from = this.getStartWaypointIndex(points);
+      const to = this.getEndWaypointIndex(points);
+      if (max.value !== 0 || from === undefined || to === undefined) {
+        return undefined;
+      }
+      const poses = points
+        .map((point, index) => ({ point, index }))
+        .slice(Math.min(from, to), Math.max(from, to) + 1)
+        .filter(({ point }) => point.fixHeading);
+      if (getEnv<Env>(self).driveType() === "Differential") {
+        if (poses.length < 2) return undefined;
+        return (
+          `Max Angular Velocity is 0, but waypoints ${poses[0].index + 1} and ` +
+          `${poses[1].index + 1} are both Pose waypoints. Only swerve drives ` +
+          `support this`
+        );
+      }
+      const conflict = poses.find(
+        ({ point }) =>
+          Math.abs(
+            angleModulus(point.heading.value - poses[0].point.heading.value)
+          ) > HEADING_TOLERANCE
+      );
+      if (conflict === undefined) return undefined;
+      return (
+        `Max Angular Velocity is 0, but waypoints ${poses[0].index + 1} and ` +
+        `${conflict.index + 1} have different headings`
+      );
+    },
+
     issues(points: IHolonomicWaypointStore[]) {
       const startWaypoint = self.getStartWaypoint(points);
       const endWaypoint = self.getEndWaypoint(points);
@@ -87,6 +132,10 @@ export const ConstraintStore = types
         if (startWaypoint === undefined) {
           issueText.push("Constraint refers to missing waypoint");
         }
+      }
+      const headingConflict = this.headingConflict(points);
+      if (headingConflict !== undefined) {
+        issueText.push(headingConflict);
       }
       return issueText;
     }
