@@ -164,11 +164,12 @@ class TRAJOPT_DLLEXPORT PathBuilder {
   /// @param index The waypoint's index.
   /// @param field_point The field point to point at.
   /// @param heading_tolerance The heading tolerance.
-  /// @param flip Whether to point away from the field point.
+  /// @param aim_angle The direction on the robot that should point at the field
+  ///     point, in radians counterclockwise from the robot's front.
   void wpt_point_at(size_t index, const Translation2d& field_point,
-                    double heading_tolerance, bool flip) {
-    wpt_constraint(index,
-                   PointAtConstraint{field_point, heading_tolerance, flip});
+                    double heading_tolerance, double aim_angle) {
+    wpt_constraint(
+        index, PointAtConstraint{field_point, heading_tolerance, aim_angle});
   }
 
   /// Applies a keep-in circle constraint to a waypoint.
@@ -316,12 +317,14 @@ class TRAJOPT_DLLEXPORT PathBuilder {
   /// @param to_index The second waypoint's index.
   /// @param field_point The field point to point at.
   /// @param heading_tolerance The heading tolerance.
-  /// @param flip Whether to point away from the field point.
+  /// @param aim_angle The direction on the robot that should point at the field
+  ///     point, in radians counterclockwise from the robot's front.
   void sgmt_point_at(size_t from_index, size_t to_index,
                      Translation2d field_point, double heading_tolerance,
-                     bool flip) {
-    sgmt_constraint(from_index, to_index,
-                    PointAtConstraint{field_point, heading_tolerance, flip});
+                     double aim_angle) {
+    sgmt_constraint(
+        from_index, to_index,
+        PointAtConstraint{field_point, heading_tolerance, aim_angle});
   }
 
   /// Applies a keep-in circle constraint between two waypoints.

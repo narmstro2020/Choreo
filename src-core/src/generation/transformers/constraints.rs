@@ -1,4 +1,6 @@
-use crate::spec::trajectory::{ConstraintData, ConstraintIDX, ConstraintScope, Waypoint};
+use crate::spec::trajectory::{
+    ConstraintData, ConstraintIDX, ConstraintScope, Waypoint, aim_angle,
+};
 
 use super::{
     DifferentialGenerationTransformer, FeatureLockedTransformer, GenerationContext,
@@ -118,11 +120,21 @@ impl SwerveGenerationTransformer for ConstraintSetter {
                     y,
                     tolerance,
                     flip,
+                    angle,
                 } => match to_opt {
-                    None => generator.wpt_point_at(from, Translation2d { x, y }, tolerance, flip),
-                    Some(to) => {
-                        generator.sgmt_point_at(from, to, Translation2d { x, y }, tolerance, flip)
-                    }
+                    None => generator.wpt_point_at(
+                        from,
+                        Translation2d { x, y },
+                        tolerance,
+                        aim_angle(flip, angle),
+                    ),
+                    Some(to) => generator.sgmt_point_at(
+                        from,
+                        to,
+                        Translation2d { x, y },
+                        tolerance,
+                        aim_angle(flip, angle),
+                    ),
                 },
                 ConstraintData::MaxVelocity { max } => match to_opt {
                     None => generator.wpt_linear_velocity_max_magnitude(from, max),
@@ -204,9 +216,16 @@ impl DifferentialGenerationTransformer for ConstraintSetter {
                     y,
                     tolerance,
                     flip,
+                    angle,
                 } => {
+                    // Ranges aren't supported, which the UI warns about
                     if to_opt.is_none() {
-                        generator.wpt_point_at(from, Translation2d { x, y }, tolerance, flip)
+                        generator.wpt_point_at(
+                            from,
+                            Translation2d { x, y },
+                            tolerance,
+                            aim_angle(flip, angle),
+                        )
                     }
                 }
                 ConstraintData::MaxVelocity { max } => match to_opt {

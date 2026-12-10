@@ -13,19 +13,20 @@ import PointAtOverlay from "./PointAtOverlay";
 import KeepOutCircleOverlay from "./KeepOutCircleOverlay";
 import { IHolonomicWaypointStore } from "../../../../document/HolonomicWaypointStore";
 import KeepInLaneOverlay from "./KeepInLaneOverlay";
+import { referencedVariable } from "../../../../util/References";
 
 export type OverlayProps<K extends keyof ConstraintDataTypeMap> = {
   data: IConstraintStoreKeyed<K>;
   start: IHolonomicWaypointStore;
   end: IHolonomicWaypointStore;
+  points: IHolonomicWaypointStore[];
   lineColor: string;
 };
 const overlays = {
   PointAt: (props: OverlayProps<"PointAt">) => (
     <PointAtOverlay
-      data={props.data.data}
-      start={props.start}
-      end={props.end}
+      constraint={props.data}
+      points={props.points}
       lineColor={props.lineColor}
     ></PointAtOverlay>
   ),
@@ -37,16 +38,23 @@ const overlays = {
       lineColor={props.lineColor}
     ></KeepInCircleOverlay>
   ),
-  KeepInRectangle: (props: OverlayProps<"KeepInRectangle">) => (
-    <RectangleOverlay
-      key="KeepInRectangle"
-      data={props.data.data}
-      start={props.start}
-      end={props.end}
-      lineColor={props.lineColor}
-      color="green"
-    ></RectangleOverlay>
-  ),
+  KeepInRectangle: (props: OverlayProps<"KeepInRectangle">) => {
+    const { x, y, w, h } = props.data.data;
+    const locked = referencedVariable(props.data.data) !== undefined;
+    return (
+      <RectangleOverlay
+        // Dragging is set up when this mounts
+        key={`KeepInRectangle${locked}`}
+        id="KeepInRectangle"
+        x={x}
+        y={y}
+        w={w}
+        h={h}
+        color="green"
+        locked={locked}
+      ></RectangleOverlay>
+    );
+  },
   KeepInLane: (props: OverlayProps<"KeepInLane">) => (
     <KeepInLaneOverlay
       data={props.data.data}
@@ -62,16 +70,23 @@ const overlays = {
       lineColor={props.lineColor}
     ></KeepOutCircleOverlay>
   ),
-  KeepOutRectangle: (props: OverlayProps<"KeepOutRectangle">) => (
-    <RectangleOverlay
-      key="KeepOutRectangle"
-      data={props.data.data}
-      start={props.start}
-      end={props.end}
-      lineColor={props.lineColor}
-      color="red"
-    ></RectangleOverlay>
-  ),
+  KeepOutRectangle: (props: OverlayProps<"KeepOutRectangle">) => {
+    const { x, y, w, h } = props.data.data;
+    const locked = referencedVariable(props.data.data) !== undefined;
+    return (
+      <RectangleOverlay
+        // Dragging is set up when this mounts
+        key={`KeepOutRectangle${locked}`}
+        id="KeepOutRectangle"
+        x={x}
+        y={y}
+        w={w}
+        h={h}
+        color="red"
+        locked={locked}
+      ></RectangleOverlay>
+    );
+  },
   StopPoint: () => <></>,
   MaxAcceleration: () => <></>,
   MaxVelocity: () => <></>,
@@ -95,6 +110,7 @@ function FieldConstraintDisplayLayer(props: Props) {
     data: constraint,
     start: constraint.getStartWaypoint(props.points),
     end: constraint.getEndWaypoint(props.points),
+    points: props.points,
     lineColor: props.lineColor
   };
   if (startIndex === undefined) {

@@ -3,6 +3,7 @@ import { observer } from "mobx-react";
 import { Component } from "react";
 import { doc } from "../../../document/DocumentManager";
 import PoseVariablesConfigPanel from "./PoseVariablesConfigPanel";
+import RegionVariablesConfigPanel from "./RegionVariablesConfigPanel";
 import VariablesConfigPanel, {
   GeneralVariableAddPanel
 } from "./VariablesConfigPanel";
@@ -36,6 +37,12 @@ class ExpressionsConfigPanel extends Component<Props, State> {
           </Divider>
         )}
         <PoseVariablesConfigPanel></PoseVariablesConfigPanel>
+        {doc.variables.regions.size > 0 && (
+          <Divider sx={{ color: "gray", gridColumn: "1 / -1" }}>
+            REGIONS
+          </Divider>
+        )}
+        <RegionVariablesConfigPanel></RegionVariablesConfigPanel>
         <Divider sx={{ color: "gray", gridColumn: "1 / -1" }}>
           ADD NEW VARIABLE
         </Divider>

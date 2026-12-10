@@ -1,5 +1,6 @@
 import React from "react";
 import {
+  HighlightAlt,
   KeyboardArrowRight,
   KeyboardDoubleArrowRight,
   Numbers,
@@ -31,6 +32,7 @@ import Torque from "../assets/Torque";
 import Waypoint from "../assets/Waypoint";
 import {
   PoseVariable as DocPoseVariable,
+  RegionVariable as DocRegionVariable,
   Variables as DocVariables,
   Expr,
   isExpr
@@ -203,7 +205,7 @@ export const Dimensions = {
 } as const satisfies {
   [key in DimensionName]: Dimension<key>;
 };
-export const DimensionNamesExt = [...DimensionNames, "Pose"] as const;
+export const DimensionNamesExt = [...DimensionNames, "Pose", "Region"] as const;
 export type DimensionNameExt = (typeof DimensionNamesExt)[number];
 export const DimensionsExt = {
   ...Dimensions,
@@ -212,6 +214,12 @@ export const DimensionsExt = {
     name: "Pose",
     unit: undefined,
     icon: () => <Waypoint></Waypoint>
+  },
+  Region: {
+    type: "Region",
+    name: "Region",
+    unit: undefined,
+    icon: () => <HighlightAlt></HighlightAlt>
   }
 } as const satisfies {
   [key in DimensionNameExt]: Dimension<key>;
@@ -650,16 +658,80 @@ const PoseVariable = types
     }
   }));
 export type IPoseVariable = Instance<typeof PoseVariable>;
+const ExprRegion = types
+  .model({
+    x: ExpressionStore,
+    y: ExpressionStore,
+    w: ExpressionStore,
+    h: ExpressionStore
+  })
+  .views((self) => ({
+    /** Expressions can use these to refer to points on the region */
+    get asScope() {
+      const x = self.x.asScope;
+      const y = self.y.asScope;
+      const w = self.w.asScope;
+      const h = self.h.asScope;
+      const offset =
+        (
+          start: () => MathType | undefined,
+          size: () => MathType | undefined,
+          fraction: number
+        ) =>
+        () =>
+          math.add(
+            start() as Unit,
+            math.multiply(size() as Unit, fraction) as Unit
+          );
+      return {
+        x,
+        y,
+        w,
+        h,
+        left: x,
+        right: offset(x, w, 1),
+        bottom: y,
+        top: offset(y, h, 1),
+        centerX: offset(x, w, 0.5),
+        centerY: offset(y, h, 0.5),
+        isRegion: true
+      };
+    },
+    get serialize(): DocRegionVariable {
+      return {
+        x: self.x.serialize,
+        y: self.y.serialize,
+        w: self.w.serialize,
+        h: self.h.serialize
+      };
+    }
+  }));
+export type IExprRegion = Instance<typeof ExprRegion>;
+const RegionVariable = types
+  .model({
+    region: ExprRegion,
+    name: types.string,
+    uuid: types.identifier
+  })
+  .actions((self) => ({
+    setName(name: string) {
+      getEnv<Env>(self).renameVariable(self.name, name);
+      self.name = name;
+    }
+  }));
+export type IRegionVariable = Instance<typeof RegionVariable>;
 export const Variables = types
   .model("Variables", {
     expressions: types.map(ExpressionVariable),
-    poses: types.map(PoseVariable)
+    poses: types.map(PoseVariable),
+    regions: types.map(RegionVariable)
   })
   .views((self) => ({
     get serialize(): DocVariables {
       const out: DocVariables = {
         expressions: {},
-        poses: {}
+        poses: {},
+        regions: {}
       };
       for (const [_varUUID, { name, expr }] of self.expressions.entries()) {
         out.expressions[name] = {
@@ -671,6 +743,10 @@ export const Variables = types
       for (const [_varUUID, { name, pose }] of self.poses.entries()) {
         out.poses[name] = pose.serialize;
       }
+
+      for (const [_varUUID, { name, region }] of self.regions.entries()) {
+        out.regions![name] = region.serialize;
+      }
       return out;
     },
     get scope() {
@@ -681,6 +757,9 @@ export const Variables = types
       }
       for (const [_varUUID, { name, pose }] of self.poses.entries()) {
         vars.set(name, pose.asScope);
+      }
+      for (const [_varUUID, { name, region }] of self.regions.entries()) {
+        vars.set(name, region.asScope);
       }
       return vars;
     },
@@ -696,6 +775,12 @@ export const Variables = types
           nameA.toLocaleUpperCase() > nameB.toLocaleUpperCase() ? 1 : -1
       );
     },
+    get sortedRegions(): Array<[string, IRegionVariable]> {
+      return Array.from(self.regions.entries()).sort(
+        ([_varUUIDA, { name: nameA }], [_varUUIDB, { name: nameB }]) =>
+          nameA.toLocaleUpperCase() > nameB.toLocaleUpperCase() ? 1 : -1
+      );
+    },
     get sortedPoseNames(): Array<string> {
       return this.sortedPoses.map(([_varUUID, { name }]) => name);
     },
@@ -706,7 +791,13 @@ export const Variables = types
       const expNames = Array.from(self.expressions.values()).map(
         (v) => v.name.length
       );
-      return Math.min(17, Math.max(...poseNames, ...expNames, 7));
+      const regionNames = Array.from(self.regions.values()).map(
+        (v) => v.name.length
+      );
+      return Math.min(
+        17,
+        Math.max(...poseNames, ...expNames, ...regionNames, 7)
+      );
     },
     hasName(name: string) {
       return (
@@ -715,6 +806,9 @@ export const Variables = types
         ) ||
         Array.from(self.poses).some(
           ([_varUUID, poseVar]) => poseVar.name === name
+        ) ||
+        Array.from(self.regions).some(
+          ([_varUUID, regionVar]) => regionVar.name === name
         )
       );
     }
@@ -768,6 +862,14 @@ export const Variables = types
         y: this.createExpression(pose?.y ?? 0, "Length"),
         heading: this.createExpression(pose?.heading ?? 0, "Angle")
       });
+    },
+    createRegion(region?: DocRegionVariable) {
+      return ExprRegion.create({
+        x: this.createExpression(region?.x ?? 0, "Length"),
+        y: this.createExpression(region?.y ?? 0, "Length"),
+        w: this.createExpression(region?.w ?? 1, "Length"),
+        h: this.createExpression(region?.h ?? 1, "Length")
+      });
     }
   }))
   .views((self) => ({
@@ -791,6 +893,18 @@ export const Variables = types
   .actions((self) => ({
     deletePose(varUUID: string) {
       self.poses.delete(varUUID);
+    },
+    deleteRegion(varUUID: string) {
+      self.regions.delete(varUUID);
+    },
+    addRegion(name: string, region?: DocRegionVariable) {
+      self.regions.put(
+        RegionVariable.create({
+          region: self.createRegion(region),
+          name,
+          uuid: crypto.randomUUID()
+        })
+      );
     },
     deleteExpression(varUUID: string) {
       self.expressions.delete(varUUID);
@@ -821,12 +935,17 @@ export const Variables = types
     deserialize(vars: DocVariables) {
       self.expressions.clear();
       self.poses.clear();
+      self.regions.clear();
       for (const [name, expr] of Object.entries(vars.expressions)) {
         this.add(name, expr.var, expr.dimension);
       }
 
       for (const [name, pose] of Object.entries(vars.poses)) {
         this.addPose(name, pose);
+      }
+
+      for (const [name, region] of Object.entries(vars.regions ?? {})) {
+        this.addRegion(name, region);
       }
     }
   }));

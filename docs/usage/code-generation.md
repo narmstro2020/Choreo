@@ -26,6 +26,8 @@ import frc.robot.wherever.ChoreoVars;
 Pose2d pose = ChoreoVars.Poses.myPoseVariable;
 Distance length = ChoreoVars.myLengthVariable;
 double simpleNumber = ChoreoVars.myNumberVariable;
+// Only generated if the project has regions
+Rectangle2d region = ChoreoVars.Regions.myRegion;
 ```
 
 ## Trajectory Names

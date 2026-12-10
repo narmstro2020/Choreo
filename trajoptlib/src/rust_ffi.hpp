@@ -58,7 +58,7 @@ class SwerveTrajectoryGenerator {
   void wpt_angular_velocity_max_magnitude(size_t index, double magnitude);
   void wpt_linear_acceleration_max_magnitude(size_t index, double magnitude);
   void wpt_point_at(size_t index, Translation2d field_point,
-                    double heading_tolerance, bool flip);
+                    double heading_tolerance, double aim_angle);
   void wpt_keep_in_circle(size_t index, Translation2d center, double radius);
   void wpt_keep_in_polygon(size_t index, rust::Vec<Translation2d> field_points);
   void wpt_keep_in_lane(size_t index, Translation2d center_line_start,
@@ -78,7 +78,7 @@ class SwerveTrajectoryGenerator {
                                               double magnitude);
   void sgmt_point_at(size_t from_index, size_t to_index,
                      Translation2d field_point, double heading_tolerance,
-                     bool flip);
+                     double aim_angle);
   void sgmt_keep_in_circle(size_t from_index, size_t to_index,
                            Translation2d center, double radius);
   void sgmt_keep_in_polygon(size_t from_index, size_t to_index,
@@ -130,7 +130,7 @@ class DifferentialTrajectoryGenerator {
   void wpt_angular_velocity_max_magnitude(size_t index, double magnitude);
   void wpt_linear_acceleration_max_magnitude(size_t index, double magnitude);
   void wpt_point_at(size_t index, Translation2d field_point,
-                    double heading_tolerance, bool flip);
+                    double heading_tolerance, double aim_angle);
   void wpt_keep_in_circle(size_t index, Translation2d center, double radius);
   void wpt_keep_in_polygon(size_t index, rust::Vec<Translation2d> field_points);
   void wpt_keep_in_lane(size_t index, Translation2d center_line_start,

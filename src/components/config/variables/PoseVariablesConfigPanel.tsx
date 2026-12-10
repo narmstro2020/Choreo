@@ -3,7 +3,11 @@ import { Tooltip } from "@mui/material";
 import { observer } from "mobx-react";
 import React, { useState } from "react";
 import { doc } from "../../../document/DocumentManager";
-import { DimensionsExt, IExprPose } from "../../../document/ExpressionStore";
+import {
+  DimensionsExt,
+  IExpressionStore,
+  IExprPose
+} from "../../../document/ExpressionStore";
 import ExpressionInput from "../../input/ExpressionInput";
 import VariableRenamingInput from "./VariableRenamingInput";
 import {
@@ -11,18 +15,24 @@ import {
   NameIssue
 } from "../../../document/path/NameIsIdentifier";
 
-type PoseVariablePanelProps = {
+/** Props for a variable with several parts, like a pose or region. */
+type CompositeVariablePanelProps = {
   name: string;
-  pose: IExprPose;
+  /** Shown in place of the parts while the panel is closed. */
+  summary: string;
+  /** The name and expression of each part. */
+  parts: [string, IExpressionStore][];
+  /** What to call the variable, such as "Pose". */
+  typeName: string;
   setName: (name: string) => void;
   actionButton: () => React.JSX.Element;
   logo: () => React.JSX.Element;
   validateName: (name: string) => NameIssue | undefined;
 };
 
-const PoseVariablePanel = observer(
+const CompositeVariablePanel = observer(
   (
-    props: PoseVariablePanelProps & {
+    props: CompositeVariablePanelProps & {
       open: boolean;
       setOpen: undefined | ((open: boolean) => void);
     }
@@ -51,12 +61,10 @@ const PoseVariablePanel = observer(
             }
           }}
         >
-          <span>
-            {`(${props.pose.x.value.toFixed(2)} m, ${props.pose.y.value.toFixed(2)} m, ${props.pose.heading.value.toFixed(2)} rad)`}
-          </span>
+          <span>{props.summary}</span>
           <Tooltip
             disableInteractive
-            title={!props.open ? "Edit Pose" : "Close Panel"}
+            title={!props.open ? `Edit ${props.typeName}` : "Close Panel"}
           >
             <span>
               {props.open && props.setOpen !== undefined ? (
@@ -70,112 +78,95 @@ const PoseVariablePanel = observer(
         {props.actionButton()}
         {props.open && (
           <>
-            <span></span>
-            <ExpressionInput
-              enabled
-              maxWidthCharacters={6}
-              key={name + ".x"}
-              title={".x"}
-              number={props.pose.x}
-              allowSaveAsVariable={false}
-            ></ExpressionInput>
-
-            <span></span>
-            <span></span>
-            <ExpressionInput
-              enabled
-              maxWidthCharacters={6}
-              key={name + ".y"}
-              title={".y"}
-              number={props.pose.y}
-              allowSaveAsVariable={false}
-            ></ExpressionInput>
-            <span></span>
-            <span></span>
-
-            <ExpressionInput
-              key={name + ".heading"}
-              enabled
-              maxWidthCharacters={6}
-              title={".heading"}
-              number={props.pose.heading}
-              allowSaveAsVariable={false}
-            ></ExpressionInput>
-            <span></span>
+            {props.parts.map(([part, expression]) => (
+              <React.Fragment key={part}>
+                <span></span>
+                <ExpressionInput
+                  enabled
+                  maxWidthCharacters={6}
+                  title={`.${part}`}
+                  number={expression}
+                  allowSaveAsVariable={false}
+                ></ExpressionInput>
+                <span></span>
+              </React.Fragment>
+            ))}
           </>
         )}
       </>
     );
   }
 );
-const OpenablePoseVariablePanel = observer(
-  (props: Omit<PoseVariablePanelProps, "open" | "logo">) => {
+export const OpenableVariablePanel = observer(
+  (props: Omit<CompositeVariablePanelProps, "logo">) => {
     const [open, setOpen] = useState(false);
     return (
-      <PoseVariablePanel
+      <CompositeVariablePanel
         open={open}
         setOpen={setOpen}
         {...props}
         logo={() => (
           <span>
-            <Tooltip disableInteractive title={DimensionsExt["Pose"].name}>
-              {DimensionsExt["Pose"].icon()}
+            <Tooltip disableInteractive title={props.typeName}>
+              {DimensionsExt[props.typeName as "Pose" | "Region"].icon()}
             </Tooltip>
           </span>
         )}
-      ></PoseVariablePanel>
+      ></CompositeVariablePanel>
     );
   }
 );
-export type AddPoseVariablePanelProps = {
-  logo: () => React.JSX.Element;
-  name: string;
-  setName: (name: string) => void;
-  pose: IExprPose;
+
+type AddVariablePanelProps = Omit<
+  CompositeVariablePanelProps,
+  "actionButton" | "validateName"
+> & {
+  onAdd: () => void;
 };
-export const AddPoseVariablePanel = observer(
-  (props: AddPoseVariablePanelProps) => {
+export const AddCompositeVariablePanel = observer(
+  ({ onAdd, ...props }: AddVariablePanelProps) => {
+    const validateName = (name: string) => doc.variables.validateName(name, "");
     return (
-      <PoseVariablePanel
-        validateName={(name) => doc.variables.validateName(name, "")}
-        logo={props.logo}
+      <CompositeVariablePanel
+        {...props}
+        validateName={validateName}
         open={true}
         setOpen={undefined}
-        name={props.name}
-        pose={props.pose}
-        setName={(name) => props.setName(name)}
         actionButton={() => (
           <Add
             sx={{ color: "var(--accent-purple)" }}
-            onClick={(_) => {
-              if (
-                isNameIssueError(doc.variables.validateName(props.name, "")) ===
-                undefined
-              ) {
-                const pose = {
-                  x: props.pose.x.serialize,
-                  y: props.pose.y.serialize,
-                  heading: props.pose.heading.serialize
-                };
-                doc.variables.addPose(props.name, pose);
+            onClick={() => {
+              if (isNameIssueError(validateName(props.name)) === undefined) {
+                onAdd();
                 props.setName("");
               }
             }}
           ></Add>
         )}
-      ></PoseVariablePanel>
+      ></CompositeVariablePanel>
     );
   }
 );
+
+/** The parts to show for a pose variable. */
+export function poseParts(pose: IExprPose) {
+  const { x, y, heading } = pose;
+  return {
+    typeName: "Pose",
+    summary: `(${x.value.toFixed(2)} m, ${y.value.toFixed(2)} m, ${heading.value.toFixed(2)} rad)`,
+    parts: Object.entries({ x, y, heading })
+  };
+}
 
 const PoseVariablesConfigPanel = observer(() => {
   doc.variables.poses.keys();
   return (
     <>
       {doc.variables.sortedPoses.map(([uuid, variable]) => (
-        <OpenablePoseVariablePanel
+        <OpenableVariablePanel
+          key={uuid}
+          {...poseParts(variable.pose)}
           name={variable.name}
-          pose={variable.pose}
           setName={variable.setName}
           validateName={(name) =>
             doc.variables.validateName(name, variable.name)
@@ -183,7 +174,7 @@ const PoseVariablesConfigPanel = observer(() => {
           actionButton={() => (
             <Delete onClick={() => doc.variables.deletePose(uuid)}></Delete>
           )}
-        ></OpenablePoseVariablePanel>
+        ></OpenableVariablePanel>
       ))}
     </>
   );

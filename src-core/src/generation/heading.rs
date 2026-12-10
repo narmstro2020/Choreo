@@ -1,9 +1,7 @@
-use std::f64::consts::PI;
-
 use crate::generation::angle_modulus;
 use crate::izip;
 use crate::spec::trajectory::ConstraintData::{MaxAngularVelocity, PointAt};
-use crate::spec::trajectory::{ConstraintIDX, ConstraintScope, DriveType, Parameters};
+use crate::spec::trajectory::{ConstraintIDX, ConstraintScope, DriveType, Parameters, aim_angle};
 use crate::{ChoreoError, ChoreoResult};
 
 /// The largest difference between headings, in radians, that the solver
@@ -38,6 +36,7 @@ pub fn calculate_adjusted_headings(
     let mut sgmt_has_point_at = vec![0u8; num_wpts];
     let mut wpt_has_0_ang_vel = vec![0u8; num_wpts];
     let mut sgmt_has_0_ang_vel = vec![0u8; num_wpts];
+    let mut point_at_conflicts = vec![None; num_wpts];
     let mut headings_from_constraints = vec![None; num_wpts];
 
     let (_, constraints_idx) = fix_constraint_indices(params);
@@ -69,9 +68,14 @@ pub fn calculate_adjusted_headings(
             PointAt {
                 x,
                 y,
-                tolerance: _,
+                tolerance,
                 flip,
+                angle,
             } => {
+                if to_opt.is_some() && matches!(drive_type, DriveType::Differential) {
+                    // Constraint generation ignores these too
+                    continue;
+                }
                 let to = to_opt.unwrap_or(from);
                 for wpt_idx in from..=to {
                     wpt_has_point_at[wpt_idx] += 1;
@@ -81,12 +85,22 @@ pub fn calculate_adjusted_headings(
 
                     let new_x = x - waypoints[wpt_idx].x;
                     let new_y = y - waypoints[wpt_idx].y;
-                    let heading = new_y.atan2(new_x);
-                    let heading = if flip {
-                        angle_modulus(heading + PI)
-                    } else {
-                        heading
-                    };
+                    let heading = angle_modulus(new_y.atan2(new_x) - aim_angle(flip, angle));
+
+                    let wpt = &waypoints[wpt_idx];
+                    if wpt.fix_translation && new_x.hypot(new_y) < HEADING_TOLERANCE {
+                        point_at_conflicts[wpt_idx]
+                            .get_or_insert("On top of the Point At target".to_string());
+                    } else if wpt.fix_heading {
+                        let error = angle_modulus(wpt.heading - heading).abs();
+                        if error > tolerance + HEADING_TOLERANCE {
+                            point_at_conflicts[wpt_idx].get_or_insert(format!(
+                                "Pose is aimed {:.1}° away from the Point At target, but the tolerance is {:.1}°",
+                                error.to_degrees(),
+                                tolerance.to_degrees()
+                            ));
+                        }
+                    }
                     headings_from_constraints[wpt_idx].get_or_insert(heading);
                 }
             }
@@ -158,11 +172,8 @@ pub fn calculate_adjusted_headings(
                 }
             }
         }
-        if wpt.fix_heading && (sgmt_pa >= 1 || wpt_pa >= 1) {
-            return Err(ChoreoError::HeadingConflict(
-                idx_i + 1,
-                "Point At and Pose constraints".to_string(),
-            ));
+        if let Some(conflict) = &point_at_conflicts[idx_i] {
+            return Err(ChoreoError::HeadingConflict(idx_i + 1, conflict.clone()));
         }
     }
 
@@ -517,5 +528,59 @@ mod tests {
             DriveType::Differential,
             2,
         );
+    }
+
+    /// Adds a Point At constraint with a target at (1, 1). `path` puts
+    /// waypoints at (0, 0), (1, 0), and (2, 0).
+    fn with_point_at(
+        mut params: Parameters<f64>,
+        to: Option<usize>,
+        angle: Option<f64>,
+    ) -> Parameters<f64> {
+        params.constraints.push(Constraint {
+            from: WaypointID::Idx(0),
+            to: to.map(WaypointID::Idx),
+            data: ConstraintData::PointAt {
+                x: 1.0,
+                y: 1.0,
+                tolerance: 0.02,
+                flip: false,
+                angle,
+            },
+            enabled: true,
+        });
+        params
+    }
+
+    #[test]
+    fn point_at_allows_aimed_poses() {
+        let headings = [PI / 4.0 + 0.01, PI / 2.0, 3.0 * PI / 4.0];
+        let params = with_point_at(path(&headings.map(Some), &[]), Some(2), None);
+        assert_eq!(
+            calculate_adjusted_headings(&params, DriveType::Swerve).unwrap(),
+            headings
+        );
+    }
+
+    #[test]
+    fn point_at_rejects_misaimed_poses() {
+        let params = path(&[Some(PI / 4.0), Some(PI / 2.0 + 0.1)], &[]);
+        assert_conflict(&with_point_at(params, Some(1), None), DriveType::Swerve, 2);
+    }
+
+    #[test]
+    fn point_at_aims_side_of_robot() {
+        // The left side points at the target, so the front is 90° clockwise
+        let params = with_point_at(path(&[Some(-PI / 4.0), None], &[]), Some(1), Some(PI / 2.0));
+        let headings = calculate_adjusted_headings(&params, DriveType::Swerve).unwrap();
+        assert!(headings[1].abs() < 1e-9);
+    }
+
+    #[test]
+    fn point_at_range_is_ignored_on_differential() {
+        let params = with_point_at(path(&[Some(0.0), Some(0.0)], &[]), Some(1), None);
+        assert!(calculate_adjusted_headings(&params, DriveType::Differential).is_ok());
+        let params = with_point_at(path(&[Some(0.0), Some(0.0)], &[]), None, None);
+        assert_conflict(&params, DriveType::Differential, 1);
     }
 }

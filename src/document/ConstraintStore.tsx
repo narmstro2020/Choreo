@@ -8,6 +8,7 @@ import { Env } from "./DocumentManager";
 import { IHolonomicWaypointStore } from "./HolonomicWaypointStore";
 import { findUUIDIndex, getByWaypointID } from "./path/utils";
 import { angleModulus } from "../util/MathUtil";
+import { aimAt } from "../util/PointAt";
 
 // Matches HEADING_TOLERANCE in src-core/src/generation/heading.rs
 const HEADING_TOLERANCE = 1e-5;
@@ -119,6 +120,46 @@ export const ConstraintStore = types
       );
     },
 
+    /**
+     * Explains which waypoints can't satisfy this if it's a Point At
+     * constraint. Matches the checks in src-core/src/generation/heading.rs.
+     */
+    pointAtIssues(points: IHolonomicWaypointStore[]): string[] {
+      if (!self.enabled || self.data.type !== "PointAt") {
+        return [];
+      }
+      const { data } = self as IConstraintStoreKeyed<"PointAt">;
+      const from = this.getStartWaypointIndex(points);
+      const to = this.getEndWaypointIndex(points);
+      if (from === undefined || to === undefined) {
+        return [];
+      }
+      if (from !== to && getEnv<Env>(self).driveType() === "Differential") {
+        return [
+          "Differential drives ignore Point At over a range. Apply it to a single waypoint instead"
+        ];
+      }
+      const degrees = (radians: number) =>
+        `${((radians * 180) / Math.PI).toFixed(1)}°`;
+      return points.flatMap((point, i) => {
+        if (i < Math.min(from, to) || i > Math.max(from, to)) {
+          return [];
+        }
+        const { conflict, error } = aimAt(point, data);
+        if (conflict === "onTarget") {
+          return [`Waypoint ${i + 1} is on top of the target`];
+        }
+        if (conflict === "misaimed") {
+          return [
+            `Waypoint ${i + 1} is a Pose waypoint aimed ${degrees(error)} ` +
+              `away from the target, but the tolerance is ` +
+              degrees(data.tolerance.value)
+          ];
+        }
+        return [];
+      });
+    },
+
     issues(points: IHolonomicWaypointStore[]) {
       const startWaypoint = self.getStartWaypoint(points);
       const endWaypoint = self.getEndWaypoint(points);
@@ -137,6 +178,7 @@ export const ConstraintStore = types
       if (headingConflict !== undefined) {
         issueText.push(headingConflict);
       }
+      issueText.push(...this.pointAtIssues(points));
       return issueText;
     }
   }))

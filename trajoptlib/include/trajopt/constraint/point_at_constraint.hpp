@@ -17,7 +17,7 @@ namespace trajopt {
 
 /// Point-at constraint.
 ///
-/// Specifies a point on the field at which the robot should point.
+/// Specifies a point on the field at which a side of the robot should point.
 class TRAJOPT_DLLEXPORT PointAtConstraint {
  public:
   /// Constructs a PointAtConstraint.
@@ -25,12 +25,13 @@ class TRAJOPT_DLLEXPORT PointAtConstraint {
   /// @param field_point Field point.
   /// @param heading_tolerance The allowed robot heading tolerance (radians).
   ///     Must be nonnegative.
-  /// @param flip Whether to point away from the field point.
+  /// @param aim_angle The direction on the robot that should point at the field
+  ///     point, in radians counterclockwise from the robot's front.
   explicit PointAtConstraint(Translation2d field_point,
-                             double heading_tolerance, bool flip = false)
+                             double heading_tolerance, double aim_angle = 0.0)
       : m_field_point{std::move(field_point)},
         m_heading_tolerance{heading_tolerance},
-        m_flip{flip} {
+        m_aim{std::cos(aim_angle), std::sin(aim_angle)} {
     assert(m_heading_tolerance >= 0.0);
   }
 
@@ -50,29 +51,24 @@ class TRAJOPT_DLLEXPORT PointAtConstraint {
       [[maybe_unused]] const slp::Variable<double>& angular_acceleration) {
     // dx,dy = desired heading
     // ux,uy = unit vector of desired heading
-    // hx,hy = heading
+    // hx,hy = direction on the robot that's being aimed, in the field frame
     // dot = dot product of ux,uy and hx,hy
     //
     // constrain dot to cos(1.0), which is colinear
     // and cos(theta_tolerance)
     auto dx = m_field_point.x() - pose.x();
     auto dy = m_field_point.y() - pose.y();
-    auto dot = pose.rotation().cos() * dx + pose.rotation().sin() * dy;
-    if (!m_flip) {
-      // dot close to 1 * hypot (point toward)
-      problem.subject_to(dot >=
-                         std::cos(m_heading_tolerance) * slp::hypot(dx, dy));
-    } else {
-      // dot close to -1 * hypot (point away)
-      problem.subject_to(dot <=
-                         -std::cos(m_heading_tolerance) * slp::hypot(dx, dy));
-    }
+    auto h = m_aim.rotate_by(pose.rotation());
+    auto dot = h.x() * dx + h.y() * dy;
+    // dot close to 1 * hypot
+    problem.subject_to(dot >=
+                       std::cos(m_heading_tolerance) * slp::hypot(dx, dy));
   }
 
  private:
   Translation2d m_field_point;
   double m_heading_tolerance;
-  bool m_flip;
+  Translation2d m_aim;
 };
 
 }  // namespace trajopt

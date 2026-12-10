@@ -96,9 +96,12 @@ From left to right:
 
 The following 6 constraints all have draggable shapes on the field tied to their configuration, which are visible when the constraint is selected in the sidebar. These shapes generally appear in the lower left corner of the field when the constraint is added.
 
-5. **Point At** (Both): Forces the the robot to face its front or back to a given point, within a given tolerance.
-    * When added, a target shape appears at (0,0) and can be moved to the desired facing point.
-    * Any Pose waypoint within the scope of this constraint will fail with a warning.
+5. **Point At** (Both): Forces one side of the robot to face a given point, within a given tolerance.
+    * When added, a target shape appears at (0,0) and can be moved to the desired facing point. You can also choose a pose or region variable as the target. See [Regions](#regions) below.
+    * **Aim** sets which side of the robot faces the target, counterclockwise from the front. 0 deg is the front, 90 deg is the left side, and 180 deg is the back.
+    * Lines on the field show where each waypoint in the scope has to aim. Dashed outlines show the robot's heading at Translation waypoints.
+    * Pose waypoints in the scope must already aim at the target within the tolerance. Otherwise, generation will fail with a warning.
+    * On differential drives, this only works on a single waypoint. It's ignored over a range.
 6. **Keep In Circle** (Both): Keeps all corners of the bumpers inside the circle.
     * Be mindful of small regions or waypoints close to the edge of the region, as they can easily cause constraint conflicts.
 7. **Keep In Rectangle** (Both): Keeps all corners of the bumpers inside the rectangle.
@@ -136,6 +139,22 @@ The constraint configuration panel appears in the top left of the field when a c
 All constraints will have a scope slider at the top. Use this to change the scope of the constraint.
 
 Below the scope slider are various inputs specific to each constraint. Read the tooltips by hovering over the title of each input to learn more.
+
+## Regions
+
+A region is a named rectangle on the field that constraints and expressions can refer to. Moving or resizing a region updates everything that uses it, in every path.
+
+To add a region, open the Variables panel, choose the Region type, then enter a name, the lower left corner (`x` and `y`), the width (`w`), and the height (`h`). While the panel is open, regions appear on the field and can be dragged. You can also turn a Keep In or Keep Out Rectangle into a region with "Save as new region…" in its Region menu.
+
+These constraints have a menu to choose a variable:
+
+* **Point At** aims at the center of a region, or at a pose.
+* **Keep In Circle** and **Keep Out Circle** are centered on a region, or on a pose.
+* **Keep In Rectangle** and **Keep Out Rectangle** use a region's edges.
+
+While a variable sets a constraint's position, the constraint can't be dragged on the field. Move the variable instead, or choose "Custom position" to separate them.
+
+Expressions can also use parts of a region, such as `reef.left - 0.5 m`. The parts are `x`, `y`, `w`, `h`, `left`, `right`, `bottom`, `top`, `centerX`, and `centerY`.
 
 ## Keep Out Regions
 

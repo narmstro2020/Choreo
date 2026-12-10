@@ -8,6 +8,7 @@ import {
 } from "../../../../document/ConstraintDefinitions";
 import { doc } from "../../../../document/DocumentManager";
 import { IHolonomicWaypointStore } from "../../../../document/HolonomicWaypointStore";
+import { referencedVariable } from "../../../../util/References";
 
 const STROKE = 0.1;
 const DOT = 0.1;
@@ -51,6 +52,8 @@ class KeepOutCircleOverlay extends Component<Props<"KeepOutCircle">, object> {
   }
 
   dragPointTranslate(event: any) {
+    // Dragging would stop the variable from setting the position
+    if (referencedVariable(this.props.data) !== undefined) return;
     this.props.data.x.set(this.props.data.serialize.props.x.val + event.dx);
     this.props.data.y.set(this.props.data.serialize.props.y.val + event.dy);
   }

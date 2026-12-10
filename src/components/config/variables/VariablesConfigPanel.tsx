@@ -11,7 +11,11 @@ import {
   IExpressionStore
 } from "../../../document/ExpressionStore";
 import ExpressionInput from "../../input/ExpressionInput";
-import { AddPoseVariablePanel } from "./PoseVariablesConfigPanel";
+import {
+  AddCompositeVariablePanel,
+  poseParts
+} from "./PoseVariablesConfigPanel";
+import { regionParts } from "./RegionVariablesConfigPanel";
 import VariableRenamingInput from "./VariableRenamingInput";
 import {
   isNameIssueError,
@@ -106,6 +110,7 @@ export const GeneralVariableAddPanel = observer(() => {
       }),
     []
   );
+  const localRegion = useMemo(() => doc.variables.createRegion(), []);
   const logo = () => (
     <Select
       size="small"
@@ -121,7 +126,7 @@ export const GeneralVariableAddPanel = observer(() => {
       }}
       onChange={(e: SelectChangeEvent<DimensionNameExt>) => {
         setType(e.target.value as DimensionNameExt);
-        if (e.target.value !== "Pose") {
+        if (e.target.value !== "Pose" && e.target.value !== "Region") {
           localExpression.setDimension(e.target.value as DimensionName);
         }
       }}
@@ -137,12 +142,23 @@ export const GeneralVariableAddPanel = observer(() => {
   );
   if (type === "Pose") {
     return (
-      <AddPoseVariablePanel
+      <AddCompositeVariablePanel
+        {...poseParts(localPose)}
         logo={logo}
         name={name}
         setName={setName}
-        pose={localPose}
-      ></AddPoseVariablePanel>
+        onAdd={() => doc.variables.addPose(name, localPose.serialize)}
+      ></AddCompositeVariablePanel>
+    );
+  } else if (type === "Region") {
+    return (
+      <AddCompositeVariablePanel
+        {...regionParts(localRegion)}
+        logo={logo}
+        name={name}
+        setName={setName}
+        onAdd={() => doc.variables.addRegion(name, localRegion.serialize)}
+      ></AddCompositeVariablePanel>
     );
   } else {
     return (

@@ -6,6 +6,7 @@ import { IHolonomicWaypointStore } from "../../document/HolonomicWaypointStore";
 import BooleanInput from "../input/BooleanInput";
 import ExpressionInput from "../input/ExpressionInput";
 import ExpressionInputList from "../input/ExpressionInputList";
+import ReferencePicker from "./ReferencePicker";
 import ScopeSlider from "./ScopeSlider";
 import styles from "./WaypointConfigPanel.module.css";
 
@@ -72,6 +73,10 @@ class ConstraintsConfigPanel extends Component<Props, State> {
           points={points}
         ></ScopeSlider>
 
+        <ReferencePicker
+          key={constraint.uuid}
+          constraint={constraint}
+        ></ReferencePicker>
         <ExpressionInputList>
           {Object.entries(definition.properties).map((entry) => {
             const [key, propdef] = entry;

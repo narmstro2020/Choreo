@@ -30,10 +30,22 @@ pub struct PoseVariable {
     pub y: Expr,
     pub heading: Expr,
 }
+/// A named rectangle on the field.
+#[derive(Debug, Serialize, Deserialize, Clone)]
+pub struct RegionVariable {
+    /// The x coordinate of the bottom left corner.
+    pub x: Expr,
+    /// The y coordinate of the bottom left corner.
+    pub y: Expr,
+    pub w: Expr,
+    pub h: Expr,
+}
 #[derive(Debug, Serialize, Deserialize, Clone)]
 pub struct Variables {
     pub expressions: BTreeMap<String, Variable>,
     pub poses: BTreeMap<String, PoseVariable>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub regions: BTreeMap<String, RegionVariable>,
 }
 #[derive(Debug, Serialize, Deserialize, Clone, Copy, PartialEq)]
 pub struct Bumper<T: SnapshottableType> {
@@ -197,6 +209,7 @@ impl Default for ProjectFile {
             variables: Variables {
                 expressions: BTreeMap::new(),
                 poses: BTreeMap::new(),
+                regions: BTreeMap::new(),
             },
             config: RobotConfig {
                 gearing: Expr::new("6.5", 6.5),
@@ -229,5 +242,25 @@ impl Default for ProjectFile {
                 use_choreo_lib: true,
             },
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn regions_are_only_saved_if_used() {
+        let mut file = serde_json::to_value(ProjectFile::default()).unwrap();
+        assert!(file["variables"].get("regions").is_none());
+
+        let length = |val: f64| serde_json::json!({ "exp": format!("{val} m"), "val": val });
+        let regions = serde_json::json!({
+            "reef": { "x": length(1.5), "y": length(2.5), "w": length(3.5), "h": length(4.5) }
+        });
+        file["variables"]["regions"] = regions.clone();
+        let project: ProjectFile = serde_json::from_value(file).unwrap();
+        let saved = serde_json::to_value(project).unwrap();
+        assert_eq!(saved["variables"]["regions"], regions);
     }
 }

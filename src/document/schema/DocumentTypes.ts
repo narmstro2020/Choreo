@@ -26,9 +26,19 @@ export interface PoseVariable {
   heading: Expr;
 }
 
+/** A named rectangle. x and y are the bottom left corner. */
+export interface RegionVariable {
+  x: Expr;
+  y: Expr;
+  w: Expr;
+  h: Expr;
+}
+
 export interface Variables {
   expressions: Record<string, Variable>;
   poses: Record<string, PoseVariable>;
+  /** Left out of files without any */
+  regions?: Record<string, RegionVariable>;
 }
 
 export interface Bumper<T extends ExprOrNumber> {

@@ -98,9 +98,9 @@ void SwerveTrajectoryGenerator::wpt_linear_acceleration_max_magnitude(
 void SwerveTrajectoryGenerator::wpt_point_at(size_t index,
                                              Translation2d field_point,
                                              double heading_tolerance,
-                                             bool flip) {
+                                             double aim_angle) {
   path_builder.wpt_point_at(index, {field_point.x, field_point.y},
-                            heading_tolerance, flip);
+                            heading_tolerance, aim_angle);
 }
 
 void SwerveTrajectoryGenerator::wpt_keep_in_circle(size_t index,
@@ -168,10 +168,10 @@ void SwerveTrajectoryGenerator::sgmt_point_at(size_t from_index,
                                               size_t to_index,
                                               Translation2d field_point,
                                               double heading_tolerance,
-                                              bool flip) {
+                                              double aim_angle) {
   path_builder.sgmt_point_at(from_index, to_index,
                              {field_point.x, field_point.y}, heading_tolerance,
-                             flip);
+                             aim_angle);
 }
 
 void SwerveTrajectoryGenerator::sgmt_keep_in_circle(size_t from_index,
@@ -353,9 +353,9 @@ void DifferentialTrajectoryGenerator::wpt_linear_acceleration_max_magnitude(
 void DifferentialTrajectoryGenerator::wpt_point_at(size_t index,
                                                    Translation2d field_point,
                                                    double heading_tolerance,
-                                                   bool flip) {
+                                                   double aim_angle) {
   path_builder.wpt_point_at(index, {field_point.x, field_point.y},
-                            heading_tolerance, flip);
+                            heading_tolerance, aim_angle);
 }
 
 void DifferentialTrajectoryGenerator::wpt_keep_in_circle(size_t index,

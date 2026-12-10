@@ -212,7 +212,7 @@ mod ffi {
             index: usize,
             field_point: Translation2d,
             heading_tolerance: f64,
-            flip: bool,
+            aim_angle: f64,
         );
 
         fn wpt_keep_in_circle(
@@ -285,7 +285,7 @@ mod ffi {
             to_index: usize,
             field_point: Translation2d,
             heading_tolerance: f64,
-            flip: bool,
+            aim_angle: f64,
         );
 
         fn sgmt_keep_in_circle(
@@ -419,7 +419,7 @@ mod ffi {
             index: usize,
             field_point: Translation2d,
             heading_tolerance: f64,
-            flip: bool,
+            aim_angle: f64,
         );
 
         fn wpt_keep_in_circle(
@@ -722,20 +722,21 @@ impl SwerveTrajectoryGenerator {
     /// * `index` - The waypoint's index.
     /// * `field_point` - The field point to point at.
     /// * `heading_tolerance` - The heading tolerance.
-    /// * `flip` - Whether to point away from the field point.
+    /// * `aim_angle` - The direction on the robot that should point at the
+    ///   field point, in radians counterclockwise from the robot's front.
     pub fn wpt_point_at(
         &mut self,
         index: usize,
         field_point: Translation2d,
         heading_tolerance: f64,
-        flip: bool,
+        aim_angle: f64,
     ) {
         crate::ffi::SwerveTrajectoryGenerator::wpt_point_at(
             self.generator.pin_mut(),
             index,
             field_point,
             heading_tolerance,
-            flip,
+            aim_angle,
         )
     }
 
@@ -912,14 +913,15 @@ impl SwerveTrajectoryGenerator {
     /// * `to_index` - The second waypoint's index.
     /// * `field_point` - The field point to point at.
     /// * `heading_tolerance` - The heading tolerance.
-    /// * `flip` - Whether to point away from the field point.
+    /// * `aim_angle` - The direction on the robot that should point at the
+    ///   field point, in radians counterclockwise from the robot's front.
     pub fn sgmt_point_at(
         &mut self,
         from_index: usize,
         to_index: usize,
         field_point: Translation2d,
         heading_tolerance: f64,
-        flip: bool,
+        aim_angle: f64,
     ) {
         crate::ffi::SwerveTrajectoryGenerator::sgmt_point_at(
             self.generator.pin_mut(),
@@ -927,7 +929,7 @@ impl SwerveTrajectoryGenerator {
             to_index,
             field_point,
             heading_tolerance,
-            flip,
+            aim_angle,
         )
     }
 
@@ -1274,20 +1276,21 @@ impl DifferentialTrajectoryGenerator {
     /// * `index` - The waypoint's index.
     /// * `field_point` - The field point to point at.
     /// * `heading_tolerance` - The heading tolerance.
-    /// * `flip` - Whether to point away from the field point.
+    /// * `aim_angle` - The direction on the robot that should point at the
+    ///   field point, in radians counterclockwise from the robot's front.
     pub fn wpt_point_at(
         &mut self,
         index: usize,
         field_point: Translation2d,
         heading_tolerance: f64,
-        flip: bool,
+        aim_angle: f64,
     ) {
         crate::ffi::DifferentialTrajectoryGenerator::wpt_point_at(
             self.generator.pin_mut(),
             index,
             field_point,
             heading_tolerance,
-            flip,
+            aim_angle,
         )
     }
 

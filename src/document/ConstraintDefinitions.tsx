@@ -36,6 +36,10 @@ export type ConstraintDefinition<
   wptScope: boolean;
   sgmtScope: boolean;
   properties: PropertyDefinitionList<D["props"]>;
+  /** Converts properties from the format in files, if it's different */
+  fromFile?(props: Partial<D["props"]>): Partial<D["props"]>;
+  /** Converts properties to the format in files, if it's different */
+  toFile?(props: D["props"]): D["props"];
 };
 
 // Constraints
@@ -55,7 +59,7 @@ export type ConstraintDataTypeMap = {
     x: Expr;
     y: Expr;
     tolerance: Expr;
-    flip: boolean;
+    angle: Expr;
   };
   KeepInCircle: {
     x: Expr;
@@ -180,13 +184,36 @@ export const ConstraintDefinitions: defs = {
         dimension: Dimensions.Angle,
         defaultVal: { exp: "1 deg", val: Math.PI / 180.0 }
       },
-      flip: {
-        name: "Flip",
+      angle: {
+        name: "Aim",
         description:
-          "Whether to point the back of the robot at the point instead of the front",
-        defaultVal: false
+          "The side of the robot that points at the target, counterclockwise from the front. 0 deg is the front, 90 deg is the left side, and 180 deg is the back.",
+        dimension: Dimensions.Angle,
+        defaultVal: { exp: "0 deg", val: 0 }
       }
     },
+    // Files only had `flip` before `angle` was added. Versions from before then
+    // ignore `angle`, so `flip` is still written for them.
+    fromFile: (props) => {
+      const { flip, angle, ...rest } = props as typeof props & {
+        flip?: boolean;
+      };
+      if (angle !== undefined) {
+        return { ...rest, angle };
+      }
+      return flip === undefined
+        ? rest
+        : {
+            ...rest,
+            angle: flip
+              ? { exp: "180 deg", val: Math.PI }
+              : { exp: "0 deg", val: 0 }
+          };
+    },
+    toFile: (props) => ({
+      ...props,
+      flip: Math.cos(props.angle.val) < 0
+    }),
     wptScope: true,
     sgmtScope: true
   } satisfies ConstraintDefinition<"PointAt">,

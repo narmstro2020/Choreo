@@ -1,6 +1,9 @@
+use std::f64::consts::PI;
+
 use serde::{Deserialize, Serialize};
 use trajoptlib::{DifferentialTrajectorySample, SwerveTrajectorySample};
 
+use crate::generation::angle_modulus;
 use crate::spec::project::RobotConfig;
 
 use super::{Expr, SnapshottableType, upgraders::upgrade_traj_file};
@@ -142,8 +145,17 @@ pub enum ConstraintData<T: SnapshottableType> {
         ///
         /// Units: radians
         tolerance: T,
-        /// Whether to flip the orientation.
+        /// Whether to point the back of the robot at the point instead of the
+        /// front. Ignored if `angle` is present.
+        #[serde(default)]
         flip: bool,
+        /// The direction on the robot that points at the point,
+        /// counterclockwise from the front. Files from before this was added,
+        /// or that only need `flip`, leave it out.
+        ///
+        /// Units: radians
+        #[serde(default = "Option::default", skip_serializing_if = "Option::is_none")]
+        angle: Option<T>,
     },
     /// A constraint to stop at a waypoint.
     StopPoint {},
@@ -161,6 +173,27 @@ pub enum ConstraintData<T: SnapshottableType> {
     /// A constraint to contain the bumpers outside a rectangular region of the
     /// field
     KeepOutRectangle { x: T, y: T, w: T, h: T },
+}
+
+/// The direction on the robot that a Point At constraint aims, in radians
+/// counterclockwise from the front.
+#[must_use]
+pub fn aim_angle(flip: bool, angle: Option<f64>) -> f64 {
+    angle.unwrap_or(if flip { PI } else { 0.0 })
+}
+
+/// The inverse of [`aim_angle`]. Only uses an angle if `flip` isn't enough, so
+/// that snapshots match the ones in files from before angles were added.
+fn simplify_aim_angle(angle: f64) -> (bool, Option<f64>) {
+    const EPSILON: f64 = 1e-9;
+    let angle = angle_modulus(angle);
+    if angle.abs() < EPSILON {
+        (false, None)
+    } else if PI - angle.abs() < EPSILON {
+        (true, None)
+    } else {
+        (false, Some(angle))
+    }
 }
 
 impl<T: SnapshottableType> ConstraintData<T> {
@@ -187,12 +220,18 @@ impl<T: SnapshottableType> ConstraintData<T> {
                 y,
                 tolerance,
                 flip,
-            } => ConstraintData::PointAt {
-                x: x.snapshot(),
-                y: y.snapshot(),
-                tolerance: tolerance.snapshot(),
-                flip: *flip,
-            },
+                angle,
+            } => {
+                let (flip, angle) =
+                    simplify_aim_angle(aim_angle(*flip, angle.as_ref().map(T::snapshot)));
+                ConstraintData::PointAt {
+                    x: x.snapshot(),
+                    y: y.snapshot(),
+                    tolerance: tolerance.snapshot(),
+                    flip,
+                    angle,
+                }
+            }
             ConstraintData::MaxAcceleration { max } => ConstraintData::MaxAcceleration {
                 max: max.snapshot(),
             },
@@ -594,5 +633,39 @@ mod tests {
         let deser_trajectory = TrajectoryFile::from_content(serde_trajectory.as_str());
         assert!(deser_trajectory.is_ok_and(|t| t.up_to_date()));
         Ok(())
+    }
+
+    /// Deserializes a Point At constraint, then returns its snapshot's JSON.
+    fn point_at_snapshot(extra: &str) -> String {
+        let json = format!(
+            r#"{{"type":"PointAt","props":{{"x":{{"exp":"1 m","val":1.0}},"y":{{"exp":"2 m","val":2.0}},"tolerance":{{"exp":"0.1 rad","val":0.1}}{extra}}}}}"#
+        );
+        let data: ConstraintData<Expr> = serde_json::from_str(&json).unwrap();
+        serde_json::to_string(&data.snapshot()).unwrap()
+    }
+
+    #[test]
+    fn point_at_angle_is_compatible_with_flip() {
+        let expected = |flip: bool| {
+            format!(
+                r#"{{"type":"PointAt","props":{{"x":1.0,"y":2.0,"tolerance":0.1,"flip":{flip}}}}}"#
+            )
+        };
+        // Files from before angles were added
+        assert_eq!(point_at_snapshot(r#","flip":false"#), expected(false));
+        assert_eq!(point_at_snapshot(r#","flip":true"#), expected(true));
+        // Angles that mean the same thing
+        let angle = |flip: bool, val: f64| {
+            point_at_snapshot(&format!(
+                r#","flip":{flip},"angle":{{"exp":"{val} rad","val":{val}}}"#
+            ))
+        };
+        assert_eq!(angle(false, 0.0), expected(false));
+        assert_eq!(angle(true, PI), expected(true));
+        assert_eq!(angle(true, -PI), expected(true));
+        assert_eq!(angle(false, 2.0 * PI), expected(false));
+        // The angle takes priority over flip
+        assert_eq!(angle(true, 0.0), expected(false));
+        assert!(angle(true, 1.5).contains(r#""flip":false,"angle":1.5"#));
     }
 }

@@ -27,6 +27,7 @@ import FieldGrid from "./FieldGrid";
 import { DOMMatrixIdentity, FieldMatrixContext } from "./FieldMatrixContext";
 import FieldPathLines from "./FieldPathLines";
 import FieldPathSequence from "./FieldPathSequence";
+import FieldRegions from "./FieldRegions";
 import FieldSamples from "./FieldSamples";
 import InterpolatedRobot from "./InterpolatedRobot";
 import OverlayWaypoint from "./OverlayWaypoint";
@@ -325,6 +326,9 @@ class FieldOverlayRoot extends Component<Props, State> {
                 style={{ fill: "transparent" }}
                 onClick={(e) => this.createWaypointOnClick(e)}
               ></circle>
+            )}
+            {uiState.variablesPanelOpen && !sequenceOpen && (
+              <FieldRegions></FieldRegions>
             )}
             {/* Line paths */}
             {showWaypoints && <FieldPathLines></FieldPathLines>}

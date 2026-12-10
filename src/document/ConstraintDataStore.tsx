@@ -140,6 +140,9 @@ function createDataStore<
     }
   });
 
+  const fromFile = (data: Partial<D["props"]>): Partial<D["props"]> =>
+    def.fromFile?.(data as Partial<DataMap[K]["props"]>) ?? data;
+
   const store = types
     .model(def.type, {
       type: types.literal(def.type),
@@ -159,16 +162,18 @@ function createDataStore<
       get serialize(): D {
         return {
           type: def.type,
-          props: serialize(self) as D["props"]
+          props: def.toFile
+            ? def.toFile(serialize(self) as DataMap[K]["props"])
+            : serialize(self)
         } as D;
       }
     }))
     .actions((self) => ({
       deserialize(ser: D) {
-        deserialize(self, ser.props);
+        deserialize(self, fromFile(ser.props) as D["props"]);
       },
       deserPartial(ser: Partial<D["props"]>) {
-        deserPartial(self, ser);
+        deserPartial(self, fromFile(ser));
       }
     }));
   //@ts-expect-error just force ts to acknowledge that it's correct
